@@ -1,3 +1,5 @@
+import { DOCUMENTED_LIMITS } from './limits.js';
+
 // D-06, D-07: one source for every LLM-visible error string. Nothing here ever
 // interpolates an error message, an env value or an upstream body.
 
@@ -49,13 +51,19 @@ export class UpstreamError extends Error {
 
 // D-11: Monobank answered 429. `retryAfterSeconds` is a number our own code derived and clamped
 // (never the raw header text). The message is constant; toToolError builds the model-facing text.
+// F-5: `origin` says who limited the call. 'local' is this server's own limiter (nothing was sent
+// to Monobank); 'upstream' (the default) is a real HTTP 429 from Monobank.
+export type RateLimitOrigin = 'local' | 'upstream';
+
 export class RateLimitedError extends Error {
   readonly retryAfterSeconds: number;
+  readonly origin: RateLimitOrigin;
 
-  constructor(retryAfterSeconds: number) {
+  constructor(retryAfterSeconds: number, origin: RateLimitOrigin = 'upstream') {
     super('Monobank rate limit.');
     this.name = 'RateLimitedError';
     this.retryAfterSeconds = retryAfterSeconds;
+    this.origin = origin;
   }
 }
 
@@ -97,6 +105,16 @@ export function toToolError(err: unknown): string {
     return `${err.tool} is not implemented yet in this build. Nothing was requested from Monobank.`;
   }
   if (err instanceof MalformedResponseError) return MALFORMED_RESPONSE_TEXT;
+  if (err instanceof RateLimitedError && err.origin === 'local') {
+    // F-5, D-25: only numbers our own code computed are interpolated.
+    const { requests, perSeconds } = DOCUMENTED_LIMITS.clientInfo;
+    return (
+      "This server's own rate limiter stopped the call before anything reached Monobank (nothing was sent). " +
+      `Monobank documents ${String(requests)} request per ${String(perSeconds)} seconds for personal data such as client info. ` +
+      `retryAfterSeconds: ${String(err.retryAfterSeconds)}. ` +
+      'Do not call this tool again before then and never in a loop; tell the user or answer from earlier results.'
+    );
+  }
   if (err instanceof RateLimitedError) {
     return (
       'Monobank is rate limiting requests (HTTP 429). ' +
