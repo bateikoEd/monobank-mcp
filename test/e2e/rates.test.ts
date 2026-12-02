@@ -177,3 +177,37 @@ describe('cache', () => {
     expect(fake.seen).toHaveLength(1);
   });
 });
+
+describe('403', () => {
+  it('starts a local cooldown: the second call fails fast without reaching Monobank', async () => {
+    const forbiddenBody = readFileSync(
+      fileURLToPath(new URL('../fixtures/currency/forbidden.html', import.meta.url)),
+      'utf8',
+    );
+    fake.setMode({ status: 403, body: forbiddenBody });
+    const { client } = await connectClient({ MONOBANK_API_BASE_URL: fake.baseUrl });
+    const first = await client.callTool({ name: 'get_currency_rates', arguments: {} });
+    expect(first.isError).toBe(true);
+    expect(textOf(first)).toContain('HTTP 403');
+    expect(textOf(first)).toContain('retryAfterSeconds');
+    expect(textOf(first)).not.toContain('<html');
+    const second = await client.callTool({ name: 'get_currency_rates', arguments: {} });
+    expect(second.isError).toBe(true);
+    expect(textOf(second)).toContain('retryAfterSeconds');
+    expect(fake.seen).toHaveLength(1);
+  });
+});
+
+describe('429', () => {
+  it('starts a local cooldown from Retry-After: the second call fails fast', async () => {
+    fake.setMode({ status: 429, body: '', headers: { 'retry-after': '42' } });
+    const { client } = await connectClient({ MONOBANK_API_BASE_URL: fake.baseUrl });
+    const first = await client.callTool({ name: 'get_currency_rates', arguments: {} });
+    expect(first.isError).toBe(true);
+    expect(textOf(first)).toContain('retryAfterSeconds: 42');
+    const second = await client.callTool({ name: 'get_currency_rates', arguments: {} });
+    expect(second.isError).toBe(true);
+    expect(textOf(second)).toContain('HTTP 429');
+    expect(fake.seen).toHaveLength(1);
+  });
+});
