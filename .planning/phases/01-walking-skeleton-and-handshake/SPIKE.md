@@ -16,20 +16,20 @@ Spike target: the built tracer `dist/index.js` (stub tool `get_client_info` only
 ## Result lines
 
 - result: inspector-cli = PASS | version: @modelcontextprotocol/inspector 2.17.0 | evidence: initialize negotiated protocolVersion 2025-11-25 with `instructions` present; tools/list returns get_client_info (readOnlyHint true); `npm run smoke` prints index 0
-- result: claude-code-health = NOT-RUN | version: Claude Code 2.1.326 | evidence: `claude mcp add monobank-spike -s local` was refused by the executor's auto-mode permission classifier (it edits persistent Claude Code config), so `claude mcp get` never ran; the human runs add, get and remove in Task 2 Part A and the result is recorded then
+- result: claude-code-health = PASS | version: Claude Code 2.1.326 | evidence: `claude mcp get monobank` reports Status: connected (stdio) after `claude mcp add --scope user monobank -- /opt/homebrew/bin/node DIST`, run by the orchestrator at the user's request (the executor's own `claude mcp add` was refused by its permission classifier)
 - result: claude-code-session = PASS | version: Claude Code 2.1.326 | evidence: nested `claude -p` with ad-hoc `--mcp-config --strict-mcp-config`; init event lists monobank-spike status connected and tool mcp__monobank-spike__get_client_info; jq acceptance filter printed true
-- result: claude-code-manual = PENDING | version: Claude Code 2.1.326 | evidence: awaiting human Task 2 Part A
-- result: claude-desktop = PENDING | version: Claude Desktop 7.37095.0 | evidence: awaiting human Task 2 Part B
+- result: claude-code-manual = PASS | version: Claude Code 2.1.326 | evidence: human reported claude-code: pass for the interactive session (connected, get_client_info listed, MONOBANK_TOKEN-not-set relayed)
+- result: claude-desktop = PASS | version: Claude Desktop 7.37095.0 | evidence: after full relaunch mcp-server-monobank.log shows connected, initialize, notifications/initialized and tools/list answered; get_client_info listed with `refresh` boolean; no-token call returned the actionable ConfigError isError result with no token echoed; no Server disconnected
 
 ## Results
 
 | Client | Version | How registered | Protocol | Handshake | get_client_info listed | No-token call | Notes |
 |---|---|---|---|---|---|---|---|
 | MCP Inspector CLI | 2.17.0 | spawns `node DIST` | 2025-11-25 | ok, instructions present | yes (readOnlyHint true) | not called (Inspector exits 5 on any isError result, Pitfall 8) | `npm run smoke` index 0 |
-| Claude Code health check | 2.1.326 | `claude mcp add` | n/a | NOT-RUN | NOT-RUN | NOT-RUN | add refused by auto-mode classifier; human covers it |
+| Claude Code health check | 2.1.326 | `claude mcp add --scope user monobank` (orchestrator) | n/a | connected (stdio) | yes | n/a | executor's own add was refused by its classifier |
 | Claude Code `claude -p` session | 2.1.326 | ad-hoc `--mcp-config`, strict | n/a | ok (status connected) | yes (mcp__monobank-spike__get_client_info) | not called (prompt was "reply OK") | no persistent config touched |
-| Claude Code interactive session | 2.1.326 | human, `claude mcp add` | pending | pending | pending | pending | Task 2 Part A |
-| Claude Desktop | 7.37095.0 | human, `claude_desktop_config.json` | pending | pending | pending | pending | Task 2 Part B |
+| Claude Code interactive session | 2.1.326 | `claude mcp add` (user scope) | not shown by /mcp | ok | yes | actionable MONOBANK_TOKEN message relayed | human: pass |
+| Claude Desktop | 7.37095.0 | `claude_desktop_config.json` entry `monobank` | not visible (log: era probe verdict legacy) | ok, no Server disconnected | yes (with `refresh`) | actionable ConfigError isError, no token echoed | readOnlyHint not surfaced by Desktop UI; asserted in e2e |
 
 ## Claude Code check
 
@@ -69,8 +69,34 @@ Steps (Task 2 Part B):
 10. Remove the `env` block again (keep the `monobank-spike` entry for the plan 01-05 Task 3 re-check) and relaunch.
 11. Reply with both results.
 
+## Claude Desktop log findings
+
+Read-only search of `~/Library/Logs/Claude/` (`mcp.log`, `mcp-server-monobank.log`, all other `.log` files):
+
+- Server warning line present: yes, `[monobank-mcp] warn: MONOBANK_TOKEN is not set; token-requiring tools such as get_client_info return a configuration error until it is set.` (once per spawn, on stderr).
+- Tool failure log line: `[monobank-mcp] error: tool get_client_info failed: ConfigError` (error name only, as designed).
+- JSON parse errors mentioning the server: none (0 matches for "parse").
+- Fake value `spike-fake-token-not-real` in any Desktop log: 0 matches in every log file. No server-written line (`[monobank-mcp]` prefix) contains a token.
+- Negotiated protocol version: not visible in the log; Desktop's line is `Era probe verdict: legacy (exec lane pinned)`, so the server was served on the legacy (2025-era) path.
+
 ## Observations
 
 - Nested `claude -p` produced no stderr output; the server emitted no stdout noise (stream parsed cleanly by the Inspector and Claude Code).
+- The entries actually exercised were named `monobank` (Claude Code user scope, Claude Desktop config), not `monobank-spike`, and were registered by the orchestrator. They persist for the plan 01-05 Task 3 re-check.
+- Step 9 (fake-token `env` relaunch and the "not implemented" message in Desktop) was not performed, so the fake value was never configured in any client. The not-implemented path is covered by the e2e suite, not by a real client. This is why the fake-token search above is trivially clean.
+- Desktop does not surface `readOnlyHint`; only the description text is visible. The annotation is asserted in `test/e2e/stdio.test.ts`.
 - The Inspector `initialize` result negotiates protocol 2025-11-25, a 2025-era version, via the default `legacy: 'serve'` path.
 - `claude mcp add` (persistent, even local-scope and removed afterwards) was blocked by the executor's permission classifier. The `claude -p` ad-hoc path is not affected. The human performs the add/get/remove cycle.
+
+## Verdict
+
+verdict: sdk-2.x
+
+SDK 2.x confirmed: `@modelcontextprotocol/server` ^2.4.0 with serveStdio and its default legacy-client serving; the 1.x fallback is not needed.
+
+Evidence:
+
+- inspector-cli PASS (Inspector 2.17.0, protocol 2025-11-25, instructions present, tool listed).
+- claude-code-health PASS and claude-code-manual PASS (Claude Code 2.1.326, connected, tool listed, actionable no-token message relayed); claude-code-session PASS (nested `claude -p`, connected and tool listed).
+- claude-desktop PASS (Claude Desktop 7.37095.0, handshake and tools/list answered, no Server disconnected without a token, ConfigError relayed with no token echoed; no fake or real token in any Desktop log).
+- Known gap: the Desktop fake-token step was skipped (see Observations); it does not affect the handshake verdict.

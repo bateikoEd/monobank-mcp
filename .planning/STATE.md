@@ -5,7 +5,7 @@ current_phase_name: Walking Skeleton and Handshake
 current_plan: 3
 status: executing
 stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-12-02T14:01:17.297Z"
+last_updated: "2026-12-02T15:18:27.210Z"
 last_activity: 2026-12-02
 last_activity_desc: Roadmap created (6 phases, 32/32 v1 requirements mapped)
 progress:
@@ -82,8 +82,6 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 1]: SDK v2 `serveStdio` handshake is unverified against real Claude Desktop and Claude Code; fall back to v1 (`@modelcontextprotocol/sdk@^1.32.2`) if the spike fails
-- [Phase 1]: PROJECT.md names `@modelcontextprotocol/sdk` (v1); update it and record the missing-token and npm-scope decisions once the spike resolves
 - [Phase 2]: Verify live 429 and 403 bodies, `Retry-After`, and the `/bank/currency` interval; branch on status code, keep limits as data in `endpoints.ts`
 - [Phase 2]: Pick a permissive source and licence for ISO 4217 and MCC tables
 - [Phase 3]: Unknown whether the 60 s limit is per endpoint or shared across the token; make the budget configurable and verify credit-card `balance` and `creditLimit` semantics with real data

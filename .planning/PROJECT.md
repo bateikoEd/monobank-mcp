@@ -16,7 +16,7 @@ Claude can securely and reliably read a user's Monobank data through well-design
 
 ### Active
 
-- [ ] MCP server over stdio built on the official MCP TypeScript SDK (v2 first, v1 fallback)
+- [ ] MCP server over stdio built on the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server` ^2.4.0 with `serveStdio`, confirmed in the Phase 1 spike)
 - [ ] Tool: get client info (accounts, jars) from `/personal/client-info`
 - [ ] Tool: get account statement for a date range from `/personal/statement/{account}/{from}/{to}`
 - [ ] Tool: get currency rates from `/bank/currency`
@@ -57,9 +57,9 @@ Claude can securely and reliably read a user's Monobank data through well-design
 | TypeScript + official SDK | Best-supported MCP path, npx distribution | — Pending |
 | stdio transport | Token stays local, works with Claude Desktop and Claude Code | — Pending |
 | Open-source publish | User goal; shapes packaging, CI and docs | — Pending |
-| Start without token; token tools return actionable error | Avoids Claude Desktop's opaque "Server disconnected"; rates still work | — Pending |
-| Publish as `@bateikoed/monobank-mcp` (bin `monobank-mcp`) | Unscoped `monobank-mcp` is taken on npm | — Pending |
-| SDK: try v2 (`@modelcontextprotocol/server`), fall back to v1 | Decided by Phase 1 handshake spike with real clients | — Pending |
+| Start without token; token tools return actionable error | Avoids Claude Desktop's opaque "Server disconnected"; rates still work | ✓ Good: implemented in Phase 1; Claude Desktop connects without a token (no Server disconnected) and relays the actionable config error (SPIKE.md) |
+| Publish as `@bateikoed/monobank-mcp` (bin `monobank-mcp`) | Unscoped `monobank-mcp` is taken on npm | ✓ Set: package.json carries the name and the `monobank-mcp` bin; it stays `private` until Phase 6 publishes |
+| SDK: try v2 (`@modelcontextprotocol/server`), fall back to v1 | Decided by Phase 1 handshake spike with real clients | ✓ Good: v2 confirmed (`@modelcontextprotocol/server` ^2.4.0, `serveStdio`); Claude Code 2.1.326 and Claude Desktop 7.37095.0 both connect and list the tool, Inspector 2.17.0 passes; 1.x fallback not needed. See `phases/01-walking-skeleton-and-handshake/SPIKE.md` |
 
 ## Evolution
 
@@ -79,4 +79,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-02 after initialization*
+*Last updated: 2026-12-02 after Phase 1 spike*
