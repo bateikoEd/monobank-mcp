@@ -1,6 +1,7 @@
 import { IpBlockedError, RateLimitedError, UpstreamError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { TtlCache } from './cache.js';
+import { parseClientInfo, type ClientInfo } from './client-info-schema.js';
 import { ENDPOINTS, IP_BLOCK_COOLDOWN_SECONDS } from './endpoints.js';
 import { getJson, type HttpDeps } from './http.js';
 import { parseRates, type Rate } from './schemas.js';
@@ -27,6 +28,30 @@ export interface RatesSource {
   getRates(): Promise<RatesResult>;
 }
 
+// Plan 03-05 produces the stale variant (limiter and fallback); the formatter already renders it.
+export type ClientInfoStaleReason =
+  'rate-limited' | 'limited-locally' | 'ip-blocked' | 'unavailable';
+
+export interface FreshClientInfo {
+  readonly info: ClientInfo;
+  readonly ageSeconds: number;
+  readonly stale: false;
+}
+
+export interface StaleClientInfo {
+  readonly info: ClientInfo;
+  readonly ageSeconds: number;
+  readonly stale: true;
+  readonly reason: ClientInfoStaleReason;
+  readonly retryAfterSeconds: number | undefined;
+}
+
+export type ClientInfoResult = FreshClientInfo | StaleClientInfo;
+
+export interface ClientInfoSource {
+  getClientInfo(): Promise<ClientInfoResult>;
+}
+
 export interface MonobankClientOptions {
   readonly fetch: typeof fetch;
   // Injected clock. The cache and the cooldowns read it.
@@ -35,14 +60,21 @@ export interface MonobankClientOptions {
   readonly timeoutMs: number;
   readonly userAgent: string;
   readonly logger: Pick<Logger, 'info' | 'warn'>;
+  // The personal token. Kept in a true private field and sent only to endpoints with auth: true.
+  readonly token?: string;
 }
 
 // D-07: everything arrives by injection, so tests need no network (TEST-01).
-export class MonobankClient implements RatesSource {
+export class MonobankClient implements RatesSource, ClientInfoSource {
   readonly #http: HttpDeps;
   readonly #logger: Pick<Logger, 'info' | 'warn'>;
   // D-15: holds only the validated public rates array, never anything token-bearing or personal.
   readonly #cache: TtlCache<readonly Rate[]>;
+  // D-19: one entry, shared by every tool that reads client info. Holds only the validated,
+  // PII-free ClientInfo.
+  readonly #infoCache: TtlCache<ClientInfo>;
+  // A true private field: JSON.stringify and util.inspect cannot show it (T-03-03).
+  readonly #token: string | undefined;
   readonly #now: () => number;
   // D-11, D-12: local cooldowns, as epoch milliseconds. While one is active no request leaves
   // this process, and nothing retries by itself (RELI-03).
@@ -59,6 +91,17 @@ export class MonobankClient implements RatesSource {
     this.#logger = options.logger;
     this.#now = options.now;
     this.#cache = new TtlCache(options.now);
+    this.#infoCache = new TtlCache(options.now);
+    this.#token = options.token;
+  }
+
+  async getClientInfo(): Promise<ClientInfoResult> {
+    const hit = await this.#infoCache.getOrLoad(
+      'client-info',
+      ENDPOINTS.clientInfo.ttlSeconds * 1000,
+      () => this.#loadClientInfo(),
+    );
+    return { info: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
   }
 
   async getRates(): Promise<RatesResult> {
@@ -134,5 +177,18 @@ export class MonobankClient implements RatesSource {
     }
     this.#logger.info(`fetched ${String(rates.length)} currency pairs`);
     return rates;
+  }
+
+  async #loadClientInfo(): Promise<ClientInfo> {
+    const body = await getJson(this.#http, ENDPOINTS.clientInfo, this.#token);
+    const info = parseClientInfo(body);
+    // Counts only: ids, balances, titles and bodies never reach the log.
+    if (info.dropped > 0) {
+      this.#logger.warn(`dropped ${String(info.dropped)} malformed entries from the client info`);
+    }
+    this.#logger.info(
+      `fetched client info (${String(info.accounts.length)} accounts, ${String(info.jars.length)} jars)`,
+    );
+    return info;
   }
 }

@@ -1,4 +1,5 @@
 import {
+  ConfigError,
   IpBlockedError,
   MalformedResponseError,
   RateLimitedError,
@@ -6,7 +7,8 @@ import {
 } from '../errors.js';
 import { IP_BLOCK_COOLDOWN_SECONDS, MAX_BODY_BYTES, type Endpoint } from './endpoints.js';
 
-// D-08: no token field. The public endpoint never carries the personal-token header (D-04, T-02-04).
+// D-08: no token field on purpose. The personal token is a separate argument of getJson, so the
+// public endpoint's code path can never carry it (D-01, T-02-04, T-03-03).
 export interface HttpDeps {
   readonly fetch: typeof fetch;
   readonly baseUrl: string;
@@ -60,14 +62,27 @@ async function readCappedText(res: Response): Promise<BodyRead> {
 
 // D-09: text first, status code before any parse, one attempt, no retry, no sleep (RELI-03).
 // Upstream bodies and caught errors are never read into a message (T-02-05).
-export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unknown> {
+export async function getJson(
+  deps: HttpDeps,
+  endpoint: Endpoint,
+  token?: string,
+): Promise<unknown> {
+  // Defence in depth behind the tool gate: an auth endpoint never goes out without a token.
+  if (endpoint.auth && token === undefined) throw new ConfigError();
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'User-Agent': deps.userAgent,
+  };
+  // The header is added only for an auth endpoint, whatever token the caller passes.
+  if (endpoint.auth && token !== undefined) headers['X-Token'] = token;
   let res: Response;
   let body: BodyRead;
   try {
     res = await deps.fetch(joinUrl(deps.baseUrl, endpoint.path), {
       method: 'GET',
-      headers: { Accept: 'application/json', 'User-Agent': deps.userAgent },
-      // The API never redirects, so any 3xx is refused rather than followed to another host.
+      headers,
+      // The API never redirects, so any 3xx is refused rather than followed to another host. This
+      // is load-bearing: a cross-origin redirect would forward X-Token (T-03-02).
       redirect: 'error',
       signal: AbortSignal.timeout(deps.timeoutMs),
     });

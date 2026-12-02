@@ -13,6 +13,8 @@ export interface Endpoint {
   readonly path: string;
   // Whether the request carries the personal token. The public rates endpoint never does.
   readonly auth: boolean;
+  // Limiter bucket key (D-18): one bucket per endpoint.
+  readonly bucket: string;
   readonly ttlSeconds: number;
   readonly staleMaxSeconds: number;
   readonly minIntervalSeconds: number;
@@ -25,9 +27,23 @@ export const ENDPOINTS = {
   currency: {
     path: '/bank/currency',
     auth: false,
+    bucket: 'currency',
     ttlSeconds: 300,
     staleMaxSeconds: 3600,
     minIntervalSeconds: 300,
     forbidden: 'ip-block',
+  },
+  // The official OpenAPI (v250818) says client info may be called "not more often than once per
+  // 60 seconds". Whether that window is per endpoint, per token or shared with statements is
+  // unverified (assumption A8), which is why the limiter is keyed by `bucket`. 900 s is this
+  // server's own stale cap for personal data (D-19, discretion), not a Monobank figure.
+  clientInfo: {
+    path: '/personal/client-info',
+    auth: true,
+    bucket: 'client-info',
+    ttlSeconds: 60,
+    staleMaxSeconds: 900,
+    minIntervalSeconds: 60,
+    forbidden: 'auth',
   },
 } as const satisfies Record<string, Endpoint>;
