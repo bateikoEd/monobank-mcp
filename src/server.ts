@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { DOCUMENTED_LIMITS } from './limits.js';
+import { ENDPOINTS } from './monobank/endpoints.js';
 import { getClientInfo } from './tools/get-client-info.js';
 import { getCurrencyRates } from './tools/get-currency-rates.js';
 import type { ToolDeps } from './tools/define-tool.js';
@@ -10,12 +11,13 @@ export const SERVER_NAME = 'monobank-mcp';
 // Must equal package.json "version"; the e2e test enforces this.
 export const SERVER_VERSION = '0.0.0';
 
-const { clientInfo, statement } = DOCUMENTED_LIMITS;
+const { clientInfo, statement, currencyRates } = DOCUMENTED_LIMITS;
 
 export const INSTRUCTIONS = [
   "Read-only access to the user's own Monobank data via the Monobank Personal API. This server cannot move money.",
   'Token-requiring tools need the MONOBANK_TOKEN environment variable. If a tool says it is missing, tell the user how to set it. Never ask the user to paste the token into chat.',
-  `Documented Monobank limits: client info allows ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds and statements allow ${String(statement.requests)} request per ${String(statement.perSeconds)} seconds; currency rates are public and cached.`,
+  `Documented Monobank limits: client info allows ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds and statements allow ${String(statement.requests)} request per ${String(statement.perSeconds)} seconds.`,
+  `Currency rates (get_currency_rates) are public and work without MONOBANK_TOKEN. Monobank refreshes them at most every ${String(currencyRates.refreshSeconds / 60)} minutes, and this server caches them for ${String(ENDPOINTS.currency.ttlSeconds)} seconds, so asking again sooner returns the cached values.`,
   'If a tool returns a rate-limit error with retryAfterSeconds, wait that long or answer from earlier results. Do not retry in a loop.',
 ].join('\n');
 

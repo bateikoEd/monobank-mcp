@@ -6,7 +6,9 @@ import {
   RateLimitedError,
   UpstreamError,
 } from '../../src/errors.js';
+import { DOCUMENTED_LIMITS } from '../../src/limits.js';
 import { MonobankClient, type StaleRates } from '../../src/monobank/client.js';
+import { ENDPOINTS } from '../../src/monobank/endpoints.js';
 import {
   createFetchStub,
   jsonResponse,
@@ -279,5 +281,11 @@ describe('stale', () => {
     const lines = JSON.stringify(info.mock.calls);
     expect(lines).toContain('stale');
     expect(lines).not.toContain('SECRET-BODY');
+  });
+});
+
+describe('limits', () => {
+  it('keeps the rates cache TTL equal to the documented refresh cadence', () => {
+    expect(ENDPOINTS.currency.ttlSeconds).toBe(DOCUMENTED_LIMITS.currencyRates.refreshSeconds);
   });
 });

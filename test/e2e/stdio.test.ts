@@ -126,13 +126,21 @@ describe('instructions', () => {
       '1 request per 60 seconds',
       'Documented',
       'retryAfterSeconds',
+      'get_currency_rates',
+      'without MONOBANK_TOKEN',
+      'at most every 5 minutes',
+      '300 seconds',
     ]) {
       expect(instructions).toContain(fragment);
     }
+    // Research Pitfall 1: the rates cadence is not a documented request limit.
+    expect(instructions).not.toContain('1 request per 300');
     const { tools } = await client.listTools();
     const tool = tools.find((t) => t.name === 'get_client_info');
     expect(tool?.description).toContain('MONOBANK_TOKEN');
     expect(tool?.description).toContain('60 seconds');
+    const rates = tools.find((t) => t.name === 'get_currency_rates');
+    expect(rates?.description).toContain('without MONOBANK_TOKEN');
   });
 });
 
