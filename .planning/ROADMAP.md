@@ -112,13 +112,13 @@ Plans:
   3. User who receives exactly 500 items sees `truncated`/`hasMore` set and a `nextTo` cursor, and following it returns older transactions with no duplicate ids
   4. User who repeats the same statement request within the cache window gets the cached answer, and a different request inside the 60-second window fails fast with `retryAfterSeconds`
   5. User sees counterparty names, descriptions and comments with control and bidi characters stripped and length capped, so hostile text cannot smuggle instructions to the model
-**Plans**: 8 plans
+**Plans**: 3/8 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 04-01-PLAN.md — Europe/Kyiv time module (tracer through the real module): DST gap and overlap rules, day boundaries, ISO UTC and Kyiv output, lazy formatter, host-TZ source guard
-- [ ] 04-02-PLAN.md — Upstream contract: ENDPOINTS.statement and statementPath, PII-free item schema, shared page/result/source types, bounded TtlCache, D-23 fixtures and page factory
-- [ ] 04-03-PLAN.md — Statement limits as data (honest sources, header fix), actionable input-error and HTTP 400 texts, local-limit text names statements, invisible-filler sanitizer
+- [x] 04-01-PLAN.md — Europe/Kyiv time module (tracer through the real module): DST gap and overlap rules, day boundaries, ISO UTC and Kyiv output, lazy formatter, host-TZ source guard
+- [x] 04-02-PLAN.md — Upstream contract: ENDPOINTS.statement and statementPath, PII-free item schema, shared page/result/source types, bounded TtlCache, D-23 fixtures and page factory
+- [x] 04-03-PLAN.md — Statement limits as data (honest sources, header fix), actionable input-error and HTTP 400 texts, local-limit text names statements, invisible-filler sanitizer
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 04-04-PLAN.md — Pure range planner: 31 days + 1 hour boundary, future/floor/order checks, clamping, Unix-seconds input and ISO-Z cursor round trip
@@ -166,6 +166,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
-| 4. Statements | 0/8 | Not started | - |
+| 4. Statements | 3/8 | In Progress | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |
