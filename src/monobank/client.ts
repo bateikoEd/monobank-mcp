@@ -2,10 +2,21 @@ import { AuthError, IpBlockedError, RateLimitedError, UpstreamError } from '../e
 import type { Logger } from '../logger.js';
 import { TtlCache } from './cache.js';
 import { parseClientInfo, type ClientInfo } from './client-info-schema.js';
-import { ENDPOINTS, IP_BLOCK_COOLDOWN_SECONDS } from './endpoints.js';
+import { ENDPOINTS, IP_BLOCK_COOLDOWN_SECONDS, statementPath } from './endpoints.js';
 import { getJson, type HttpDeps } from './http.js';
 import { RateLimiter } from './rate-limiter.js';
 import { parseRates, type Rate } from './schemas.js';
+import {
+  parseStatement,
+  type StatementPage,
+  type StatementRequest,
+  type StatementResult,
+  type StatementSource,
+} from './statement-schema.js';
+
+// D-09, F8: this server's own memory bounds, not Monobank figures. Statement data stays in process
+// memory only. Twenty pages and twenty boundary memos keep a long session from growing unbounded.
+const STATEMENT_CACHE_MAX_ENTRIES = 20;
 
 export type StaleReason = 'rate-limited' | 'ip-blocked' | 'unavailable';
 
@@ -66,7 +77,7 @@ export interface MonobankClientOptions {
 }
 
 // D-07: everything arrives by injection, so tests need no network (TEST-01).
-export class MonobankClient implements RatesSource, ClientInfoSource {
+export class MonobankClient implements RatesSource, ClientInfoSource, StatementSource {
   readonly #http: HttpDeps;
   readonly #logger: Pick<Logger, 'info' | 'warn'>;
   // D-15: holds only the validated public rates array, never anything token-bearing or personal.
@@ -74,6 +85,8 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
   // D-19: one entry, shared by every tool that reads client info. Holds only the validated,
   // PII-free ClientInfo.
   readonly #infoCache: TtlCache<ClientInfo>;
+  // D-09, F3: validated statement pages, keyed by account, from and to-or-'now'.
+  readonly #statementCache: TtlCache<StatementPage>;
   // D-18: one fail-fast limiter, one bucket per endpoint. Only the client-info loader uses it.
   readonly #limiter: RateLimiter;
   // A true private field: JSON.stringify and util.inspect cannot show it (T-03-03).
@@ -98,6 +111,9 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
     this.#now = options.now;
     this.#cache = new TtlCache(options.now);
     this.#infoCache = new TtlCache(options.now);
+    this.#statementCache = new TtlCache<StatementPage>(options.now, {
+      maxEntries: STATEMENT_CACHE_MAX_ENTRIES,
+    });
     this.#limiter = new RateLimiter(options.now);
     this.#token = options.token;
   }
@@ -145,6 +161,24 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
       }
       throw err;
     }
+  }
+
+  async getStatement(request: StatementRequest): Promise<StatementResult> {
+    const endpoint = ENDPOINTS.statement;
+    const hit = await this.#statementCache.getOrLoad(
+      statementKey(request),
+      endpoint.ttlSeconds * 1000,
+      () => this.#loadStatement(request),
+    );
+    return { page: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
+  }
+
+  cachedAccountIds(): ReadonlySet<string> | undefined {
+    return undefined;
+  }
+
+  accountCurrency(): number | undefined {
+    return undefined;
   }
 
   async getRates(): Promise<RatesResult> {
@@ -275,4 +309,59 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
     );
     return info;
   }
+
+  async #loadStatement(request: StatementRequest): Promise<StatementPage> {
+    // The checks sit inside the loader, so a fresh cache hit never consults them. Order matters.
+    const endpoint = ENDPOINTS.statement;
+    const intervalMs = endpoint.minIntervalSeconds * 1000;
+    const start = this.#now();
+    // A recently rejected token is reported again, with no request (shared with client info).
+    if (
+      this.#authRejectedAt !== undefined &&
+      start >= this.#authRejectedAt &&
+      start - this.#authRejectedAt < intervalMs
+    ) {
+      throw new AuthError();
+    }
+    // An IP block is per IP, so the pause is shared with every other endpoint.
+    if (start < this.#blockedUntil) {
+      throw new IpBlockedError(Math.ceil((this.#blockedUntil - start) / 1000));
+    }
+    // D-10: the slot is taken synchronously, before the request is built or sent. Of two different
+    // requests started together the second is refused locally, which is what serializes them.
+    this.#limiter.acquire(endpoint.bucket, intervalMs);
+    const openEnded = request.toSeconds === undefined;
+    const to = request.toSeconds ?? Math.floor(start / 1000);
+    const body = await getJson(
+      this.#http,
+      { ...endpoint, path: statementPath(request.account, request.fromSeconds, to) },
+      this.#token,
+    );
+    const parsed = parseStatement(body);
+    // F6: never trust upstream order. Array.prototype.sort is stable, so ties keep upstream order.
+    const items = [...parsed.items].sort((a, b) => b.time - a.time);
+    if (parsed.dropped > 0) {
+      this.#logger.warn(`dropped ${String(parsed.dropped)} malformed entries from the statement`);
+    }
+    this.#logger.info(`fetched statement (${String(items.length)} items, truncated no)`);
+    return {
+      items,
+      rawCount: parsed.rawCount,
+      dropped: parsed.dropped,
+      duplicatesDropped: 0,
+      unmatchedBoundaryCount: 0,
+      fromSeconds: request.fromSeconds,
+      toSeconds: to,
+      openEnded,
+      truncated: false,
+      nextTo: undefined,
+    };
+  }
+}
+
+// F3: an open-ended request is keyed with the literal 'now', so "this week" asked twice is one
+// request. Keying with the computed seconds would make every call a different key.
+function statementKey(request: StatementRequest): string {
+  const to = request.toSeconds === undefined ? 'now' : String(request.toSeconds);
+  return `${request.account}|${String(request.fromSeconds)}|${to}`;
 }
