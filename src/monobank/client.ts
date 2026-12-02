@@ -1,4 +1,10 @@
-import { AuthError, IpBlockedError, RateLimitedError, UpstreamError } from '../errors.js';
+import {
+  AuthError,
+  IpBlockedError,
+  RateLimitedError,
+  StatementRejectedError,
+  UpstreamError,
+} from '../errors.js';
 import { DOCUMENTED_LIMITS } from '../limits.js';
 import type { Logger } from '../logger.js';
 import { TtlCache } from './cache.js';
@@ -12,6 +18,7 @@ import {
   type StatementPage,
   type StatementRequest,
   type StatementResult,
+  type StatementStaleReason,
   type StatementSource,
 } from './statement-schema.js';
 
@@ -179,12 +186,48 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
 
   async getStatement(request: StatementRequest): Promise<StatementResult> {
     const endpoint = ENDPOINTS.statement;
-    const hit = await this.#statementCache.getOrLoad(
-      statementKey(request),
-      endpoint.ttlSeconds * 1000,
-      () => this.#loadStatement(request),
-    );
-    return { page: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
+    const key = statementKey(request);
+    try {
+      const hit = await this.#statementCache.getOrLoad(key, endpoint.ttlSeconds * 1000, () =>
+        this.#loadStatement(request),
+      );
+      return { page: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
+    } catch (err) {
+      // D-09: a labelled stale page only for a rate limit (local or upstream), an IP block, a 5xx
+      // and a network failure, and only within the stale cap. A malformed response, a rejected
+      // token, a missing token and an HTTP 400 (StatementRejectedError is not an UpstreamError)
+      // never fall back. Every joiner of a failed in-flight load gets the same answer.
+      if (
+        err instanceof RateLimitedError ||
+        err instanceof IpBlockedError ||
+        err instanceof UpstreamError
+      ) {
+        const old = this.#statementCache.peek(key, endpoint.staleMaxSeconds * 1000);
+        if (old !== undefined) {
+          const reason: StatementStaleReason =
+            err instanceof RateLimitedError
+              ? err.origin === 'local'
+                ? 'limited-locally'
+                : 'rate-limited'
+              : err instanceof IpBlockedError
+                ? 'ip-blocked'
+                : 'unavailable';
+          const ageSeconds = Math.floor(old.ageMs / 1000);
+          this.#logger.info(
+            `serving stale statement (reason ${reason}, age ${String(ageSeconds)} s)`,
+          );
+          // Never written back to the cache: the next call after the window fetches afresh.
+          return {
+            page: old.value,
+            ageSeconds,
+            stale: true,
+            reason,
+            retryAfterSeconds: err instanceof UpstreamError ? undefined : err.retryAfterSeconds,
+          };
+        }
+      }
+      throw err;
+    }
   }
 
   // D-02: the ids client info currently lists, from the cached entry younger than the stale cap.
@@ -301,9 +344,12 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
     } catch (err) {
       // Warn lines carry numbers and a reason word only, never a body or the token (T-03-07).
       if (err instanceof RateLimitedError) {
+        // D-08: whether the 60 s window is shared with statements is unverified (A8), so a real 429
+        // pauses both personal buckets.
         this.#limiter.cooldown(endpoint.bucket, err.retryAfterSeconds * 1000);
+        this.#limiter.cooldown(ENDPOINTS.statement.bucket, err.retryAfterSeconds * 1000);
         this.#logger.warn(
-          `Monobank answered 429 on client info; no client-info request for ${String(err.retryAfterSeconds)} s`,
+          `Monobank answered 429 on client info; no personal request for ${String(err.retryAfterSeconds)} s`,
         );
       } else if (err instanceof IpBlockedError) {
         this.#blockedUntil = this.#now() + IP_BLOCK_COOLDOWN_SECONDS * 1000;
@@ -352,14 +398,43 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
     }
     // D-10: the slot is taken synchronously, before the request is built or sent. Of two different
     // requests started together the second is refused locally, which is what serializes them.
-    this.#limiter.acquire(endpoint.bucket, intervalMs);
+    this.#limiter.acquire(ENDPOINTS.statement.bucket, intervalMs);
     const openEnded = request.toSeconds === undefined;
     const to = request.toSeconds ?? Math.floor(start / 1000);
-    const body = await getJson(
-      this.#http,
-      { ...endpoint, path: statementPath(request.account, request.fromSeconds, to) },
-      this.#token,
-    );
+    let body: unknown;
+    try {
+      body = await getJson(
+        this.#http,
+        { ...endpoint, path: statementPath(request.account, request.fromSeconds, to) },
+        this.#token,
+      );
+    } catch (err) {
+      // Warn lines carry numbers and a reason word only, never a body, an id or the token.
+      if (err instanceof RateLimitedError) {
+        // D-08: a real 429 on either personal endpoint pauses both buckets. `cooldown` only ever
+        // extends a window, so the statement bucket keeps its own 60 s after a shorter Retry-After.
+        this.#limiter.cooldown(ENDPOINTS.statement.bucket, err.retryAfterSeconds * 1000);
+        this.#limiter.cooldown(ENDPOINTS.clientInfo.bucket, err.retryAfterSeconds * 1000);
+        this.#logger.warn(
+          `Monobank answered 429 on statement; no personal request for ${String(err.retryAfterSeconds)} s`,
+        );
+      } else if (err instanceof IpBlockedError) {
+        this.#blockedUntil = this.#now() + IP_BLOCK_COOLDOWN_SECONDS * 1000;
+        this.#logger.warn(
+          `Monobank answered 403 on statement; no requests for ${String(IP_BLOCK_COOLDOWN_SECONDS)} s`,
+        );
+      } else if (err instanceof AuthError) {
+        this.#authRejectedAt = this.#now();
+        this.#logger.warn(
+          `Monobank rejected the token on statement; no personal request for ${String(endpoint.minIntervalSeconds)} s`,
+        );
+      } else if (err instanceof UpstreamError && err.status === 400) {
+        // F4: the slot stays spent (the safe side) and the error is never served stale.
+        this.#logger.warn('Monobank rejected the statement request (HTTP 400)');
+        throw new StatementRejectedError();
+      }
+      throw err;
+    }
     const parsed = parseStatement(body);
     // F6: never trust upstream order. Array.prototype.sort is stable, so ties keep upstream order.
     let items = [...parsed.items].sort((a, b) => b.time - a.time);
