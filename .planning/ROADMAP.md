@@ -89,7 +89,7 @@ Plans:
   3. User who calls client info again within 60 seconds gets the cached result, and a call that cannot be served from cache fails fast with `retryAfterSeconds` instead of waiting
   4. User can ask for total net worth in UAH and see per-currency subtotals plus the converted total, with credit limits not counted as own funds and no statement request made
   5. User sees balances grouped per currency and never summed across different currencies without an explicit conversion
-**Plans**: 2/5 plans executed
+**Plans**: 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -97,9 +97,9 @@ Plans:
 - [x] 03-02-PLAN.md — Base-URL allow-list and token sanity (startup exit 1), the fail-fast local limiter primitive, currency generator validation (Phase 2 F2)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-03-PLAN.md — Client-info output matrix: hostile text, exact minor units, schema boundary and PII sentinels, every formatter rule
-- [ ] 03-04-PLAN.md — get_net_worth end to end: exact UAH conversion (buy, labelled cross, not converted), rates-unavailable subtotals, rate bounds and exact formatRate (Phase 2 F1)
-- [ ] 03-05-PLAN.md — Limiter wired into client info, rejected-token vs IP-block 403, 429 cooldown, labelled 15-minute stale fallback, failure-path canary e2e, optional live-verification checklist
+- [x] 03-03-PLAN.md — Client-info output matrix: hostile text, exact minor units, schema boundary and PII sentinels, every formatter rule
+- [x] 03-04-PLAN.md — get_net_worth end to end: exact UAH conversion (buy, labelled cross, not converted), rates-unavailable subtotals, rate bounds and exact formatRate (Phase 2 F1)
+- [x] 03-05-PLAN.md — Limiter wired into client info, rejected-token vs IP-block 403, 429 cooldown, labelled 15-minute stale fallback, failure-path canary e2e, optional live-verification checklist
 
 ### Phase 4: Statements
 **Goal**: A user can ask Claude for transactions on an account or jar over a date range and get trustworthy, complete-or-clearly-truncated results that are safe to read
@@ -148,7 +148,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
-| 3. Client Info and Net Worth | 2/5 | In Progress | - |
+| 3. Client Info and Net Worth | 5/5 | In Progress | - |
 | 4. Statements | 0/TBD | Not started | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |
