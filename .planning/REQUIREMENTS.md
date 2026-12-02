@@ -7,8 +7,8 @@
 
 ### Foundation
 
-- [ ] **FOUND-01**: Server runs over stdio and completes the MCP handshake with Claude Desktop and Claude Code (SDK v2 first, v1 as fallback after a spike)
-- [ ] **FOUND-02**: Nothing but JSON-RPC is ever written to stdout; all logs go to stderr
+- [x] **FOUND-01**: Server runs over stdio and completes the MCP handshake with Claude Desktop and Claude Code (SDK v2 first, v1 as fallback after a spike)
+- [x] **FOUND-02**: Nothing but JSON-RPC is ever written to stdout; all logs go to stderr
 - [ ] **FOUND-03**: Server starts without `MONOBANK_TOKEN`, warns on stderr, and token-requiring tools return an actionable configuration error
 - [ ] **FOUND-04**: Server exposes `instructions` and per-tool descriptions that state the rate limits and prerequisites to the model
 - [ ] **FOUND-05**: Every tool carries `readOnlyHint` annotations and zod input schemas with described fields
@@ -38,14 +38,14 @@
 
 ### Security
 
-- [ ] **SEC-01**: The token is read from the environment only, redacted from all logs and errors, and verified by a canary-token test
+- [x] **SEC-01**: The token is read from the environment only, redacted from all logs and errors, and verified by a canary-token test
 - [ ] **SEC-02**: IBAN, masked PAN, `sendId`, `clientId`, TIN and `webHookUrl` are omitted from output by default
 - [ ] **SEC-03**: Free-text fields (description, comment, counterparty name) are sanitized and length-capped, with control and bidi characters stripped
 
 ### Testing
 
 - [ ] **TEST-01**: Unit tests cover the domain and client layers using injected `fetch` and clock
-- [ ] **TEST-02**: An end-to-end test spawns the built server over stdio and checks stdout is clean JSON-RPC
+- [x] **TEST-02**: An end-to-end test spawns the built server over stdio and checks stdout is clean JSON-RPC
 - [ ] **TEST-03**: Fixtures cover normal, 500-item, foreign-currency, hold, jar, credit-card, hostile-text, 429, 403 and malformed responses
 - [ ] **TEST-04**: A MCP Inspector CLI smoke test runs in CI without a token
 
@@ -92,13 +92,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FOUND-01 | Phase 1 | Pending |
-| FOUND-02 | Phase 1 | Pending |
+| FOUND-01 | Phase 1 | Complete |
+| FOUND-02 | Phase 1 | Complete |
 | FOUND-03 | Phase 1 | Pending |
 | FOUND-04 | Phase 1 | Pending |
 | FOUND-05 | Phase 1 | Pending |
-| SEC-01 | Phase 1 | Pending |
-| TEST-02 | Phase 1 | Pending |
+| SEC-01 | Phase 1 | Complete |
+| TEST-02 | Phase 1 | Complete |
 | TOOL-01 | Phase 2 | Pending |
 | NORM-02 | Phase 2 | Pending |
 | RELI-02 | Phase 2 | Pending |

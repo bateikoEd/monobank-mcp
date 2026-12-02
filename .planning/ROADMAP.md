@@ -32,11 +32,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User can start the server without `MONOBANK_TOKEN` and it still connects, prints a warning to stderr, and a token-requiring tool returns an actionable configuration error that says how to set the token
   4. User can run the server with a canary token and the canary never appears in stdout, stderr, logs or any error or tool output
   5. User can inspect the server's `instructions` and tool listing and see rate-limit and prerequisite guidance, `readOnlyHint` annotations and zod input schemas with described fields
-**Plans**: 5 plans
+**Plans**: 1/5 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 01-01-PLAN.md — Scaffold (gitignore, ESM package, two tsconfigs, ESLint/Prettier/vitest) behind a blocking-human package-legitimacy gate
+- [x] 01-01-PLAN.md — Scaffold (gitignore, ESM package, two tsconfigs, ESLint/Prettier/vitest) behind a blocking-human package-legitimacy gate
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Tracer in two halves (SDK-free foundation, then server path): dist/index.js handshakes and lists get_client_info; e2e in both protocol eras
@@ -122,7 +122,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Walking Skeleton and Handshake | 0/TBD | Not started | - |
+| 1. Walking Skeleton and Handshake | 1/5 | In Progress | - |
 | 2. Currency Rates End to End | 0/TBD | Not started | - |
 | 3. Client Info and Net Worth | 0/TBD | Not started | - |
 | 4. Statements | 0/TBD | Not started | - |

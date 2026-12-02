@@ -2,16 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Walking Skeleton and Handshake
+current_plan: 2
 status: executing
-stopped_at: Phase 1 context gathered
-last_updated: "2026-12-02T13:51:24.165Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-02T13:57:13.054Z"
 last_activity: 2026-12-02
 last_activity_desc: Roadmap created (6 phases, 32/32 v1 requirements mapped)
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -27,7 +28,8 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 1 (Walking Skeleton and Handshake) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Current Plan: 2
+Total Plans in Phase: 5
 Status: Ready to execute
 Last activity: 2026-12-02 — Roadmap created (6 phases, 32/32 v1 requirements mapped)
 
@@ -51,6 +53,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 1 P01 | 15min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -63,6 +70,9 @@ Recent decisions affecting current work:
 - [Roadmap]: Tests attach where they first matter: TEST-02 in Phase 1 (stdout cleanliness), TEST-01 in Phase 2; the fixture matrix and CI gate land in Phase 5
 - [Roadmap]: SDK choice (v2 `@modelcontextprotocol/server` first, v1 fallback) is decided by the Phase 1 handshake spike; confine SDK imports to `index.ts`, `server.ts` and `tools/register.ts`
 - [Roadmap]: Missing-token policy is start-anyway (warn on stderr, token-gated tools return a config error); npm name is scoped `@bateikoed/monobank-mcp`
+- [Phase 1]: Package is private:true until Phase 6 to block accidental publish
+- [Phase 1]: process.env reads restricted by lint to src/config.ts and src/index.ts; built-in Error throws banned in src/tools
+- [Phase 1]: Phase 1 commits go on branch gsd/phase-1-walking-skeleton-and-handshake because master is protected
 
 ### Pending Todos
 
@@ -88,6 +98,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T12:42:47.555Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-walking-skeleton-and-handshake/01-CONTEXT.md
+Last session: 2026-12-02T13:57:04.365Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None
