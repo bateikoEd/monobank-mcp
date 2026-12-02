@@ -3,6 +3,7 @@
 import type { RatesResult } from '../monobank/client.js';
 import type { Rate } from '../monobank/schemas.js';
 import { describeCurrency, findCurrencyByAlpha } from './currency.js';
+import { decimalOf, formatDecimal } from './decimal.js';
 
 export interface PairRequest {
   readonly base: number;
@@ -25,11 +26,12 @@ export function pairLabel(base: number, quote: number): string {
   return `${describeCurrency(base).alpha}/${describeCurrency(quote).alpha}`;
 }
 
-// D-03: no arithmetic on rate values. String(n) switches to exponent form only below 1e-6.
+// D-03, D-23: no arithmetic on rate values. The exact printed decimal is shown, so a very small or
+// very large value never falls into exponent form. The schema bounds rates, so the fallback is
+// only for a value that decimalOf rejects (non-finite or non-positive).
 export function formatRate(value: number): string {
-  const plain = String(value);
-  if (!plain.includes('e')) return plain;
-  return value.toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+  if (!Number.isFinite(value) || value <= 0) return String(value);
+  return formatDecimal(decimalOf(value));
 }
 
 export function selectRates(

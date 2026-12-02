@@ -192,6 +192,12 @@ describe('formatRatesText', () => {
     expect(formatRate(5e-7)).toBe('0.0000005');
   });
 
+  it('prints extreme rates exactly (D-23, F1)', () => {
+    expect(formatRate(48.9)).toBe('48.9');
+    expect(formatRate(1e-13)).toBe('0.0000000000001');
+    expect(formatRate(1e30)).toBe(`1${'0'.repeat(30)}`);
+  });
+
   it('labels an upstream code missing from the ISO table as UNKNOWN(n) instead of failing', () => {
     const rates = loadRates('rates-unknown-code.json');
     const text = render(fresh(rates), ['ALL']);
@@ -202,6 +208,7 @@ describe('formatRatesText', () => {
     const first = render(stale(), undefined).split('\n')[0] ?? '';
     expect(first.startsWith('STALE:')).toBe(true);
     expect(first).toContain('HTTP 403');
+    expect(first).toContain('usually');
     expect(first).toContain('900 s ago');
     expect(first).toContain('retryAfterSeconds: 82800');
   });

@@ -52,6 +52,31 @@ describe('parseRates', () => {
     expect(dropped).toBe(1);
   });
 
+  it('keeps rates exactly on the bounds 0.000001 and 1000000 (D-23)', () => {
+    const { rates, dropped } = parseRates([
+      { ...valid, rateBuy: 0.000001, rateSell: undefined },
+      {
+        ...valid,
+        currencyCodeA: 978,
+        rateBuy: undefined,
+        rateSell: undefined,
+        rateCross: 1_000_000,
+      },
+    ]);
+    expect(rates).toHaveLength(2);
+    expect(dropped).toBe(0);
+  });
+
+  it('drops and counts entries whose rate is outside the bounds (D-23)', () => {
+    const { rates, dropped } = parseRates([
+      valid,
+      { ...valid, rateBuy: 2_000_000 },
+      { ...valid, rateBuy: undefined, rateSell: undefined, rateCross: 0.0000001 },
+    ]);
+    expect(rates).toHaveLength(1);
+    expect(dropped).toBe(2);
+  });
+
   it('strips unknown keys from kept entries', () => {
     const { rates } = parseRates([{ ...valid, note: `${MARKER} extra` }]);
     expect(rates[0]).not.toHaveProperty('note');
