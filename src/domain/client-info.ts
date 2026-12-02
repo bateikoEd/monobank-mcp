@@ -60,7 +60,7 @@ export function ownFundsByCurrency(info: ClientInfo, includeJars: boolean): Curr
     });
 }
 
-function stalePhrase(reason: ClientInfoStaleReason, minIntervalSeconds: number): string {
+export function stalePhrase(reason: ClientInfoStaleReason, minIntervalSeconds: number): string {
   switch (reason) {
     case 'rate-limited':
       return 'Monobank is rate limiting requests (HTTP 429)';
