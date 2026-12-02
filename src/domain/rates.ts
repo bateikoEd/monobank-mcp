@@ -3,6 +3,7 @@
 import type { RatesResult } from '../monobank/client.js';
 import type { Rate } from '../monobank/schemas.js';
 import { describeCurrency, findCurrencyByAlpha } from './currency.js';
+import { decimalOf, formatDecimal } from './decimal.js';
 
 export interface PairRequest {
   readonly base: number;
@@ -25,11 +26,12 @@ export function pairLabel(base: number, quote: number): string {
   return `${describeCurrency(base).alpha}/${describeCurrency(quote).alpha}`;
 }
 
-// D-03: no arithmetic on rate values. String(n) switches to exponent form only below 1e-6.
+// D-03, D-23: no arithmetic on rate values. The exact printed decimal is shown, so a very small or
+// very large value never falls into exponent form. The schema bounds rates, so the fallback is
+// only for a value that decimalOf rejects (non-finite or non-positive).
 export function formatRate(value: number): string {
-  const plain = String(value);
-  if (!plain.includes('e')) return plain;
-  return value.toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+  if (!Number.isFinite(value) || value <= 0) return String(value);
+  return formatDecimal(decimalOf(value));
 }
 
 export function selectRates(
@@ -118,9 +120,11 @@ export function selectForQuery(rates: readonly Rate[], query: PairQuery): RateSe
   return { found: selection.found, notFound: [...selection.notFound, ...query.invalid] };
 }
 
-const STALE_PHRASES = {
+// Shared with the net-worth text. F-4: a bare HTTP 403 is a signal, not proof, so the wording
+// no longer claims certainty about an IP block.
+export const STALE_PHRASES = {
   'rate-limited': 'Monobank is rate limiting requests (HTTP 429)',
-  'ip-blocked': "Monobank has blocked requests from this machine's IP address (HTTP 403)",
+  'ip-blocked': 'Monobank answered HTTP 403, which usually means it is blocking this IP address',
   unavailable: 'Monobank could not be reached',
 } as const;
 
@@ -138,7 +142,7 @@ function header(result: RatesResult): string {
 }
 
 // Seconds-precision ISO UTC, e.g. 2026-12-01T22:01:13Z. `date` is bounded by the schema.
-function isoTime(epochSeconds: number): string {
+export function isoTime(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toISOString().replace('.000Z', 'Z');
 }
 

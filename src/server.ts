@@ -3,6 +3,7 @@ import { DOCUMENTED_LIMITS } from './limits.js';
 import { ENDPOINTS } from './monobank/endpoints.js';
 import { getClientInfo } from './tools/get-client-info.js';
 import { getCurrencyRates } from './tools/get-currency-rates.js';
+import { getNetWorth } from './tools/get-net-worth.js';
 import type { ToolDeps } from './tools/define-tool.js';
 import { registerTool } from './tools/register.js';
 
@@ -18,6 +19,7 @@ export const INSTRUCTIONS = [
   'Token-requiring tools need the MONOBANK_TOKEN environment variable. If a tool says it is missing, tell the user how to set it. Never ask the user to paste the token into chat.',
   `Documented Monobank limits: client info allows ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds and statements allow ${String(statement.requests)} request per ${String(statement.perSeconds)} seconds.`,
   `Currency rates (get_currency_rates) are public and work without MONOBANK_TOKEN. Monobank refreshes them at most every ${String(currencyRates.refreshSeconds / 60)} minutes, and this server caches them for ${String(ENDPOINTS.currency.ttlSeconds)} seconds, so asking again sooner returns the cached values.`,
+  `get_client_info and get_net_worth share one cached client-info request (Monobank documents ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds for it). get_net_worth adds up own funds per currency, converts them to UAH with Monobank's public rates, and never requests a statement.`,
   'If a tool returns a rate-limit error with retryAfterSeconds, wait that long or answer from earlier results. Do not retry in a loop.',
 ].join('\n');
 
@@ -29,5 +31,6 @@ export function createServer(deps: ToolDeps): McpServer {
   );
   registerTool(server, getClientInfo, deps);
   registerTool(server, getCurrencyRates, deps);
+  registerTool(server, getNetWorth, deps);
   return server;
 }
