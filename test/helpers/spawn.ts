@@ -1,0 +1,118 @@
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// D-18: tests run against the built artifact.
+export const ENTRY = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
+
+export interface RawSessionResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  exitMs: number;
+}
+
+export interface RawSessionOptions {
+  // Merged over { PATH } only, never over process.env, so a developer's real
+  // MONOBANK_TOKEN cannot reach the child (research Pitfall 5).
+  env: Record<string, string>;
+  // The first message must be the initialize request.
+  messages: object[];
+  waitForIds: number[];
+  timeoutMs?: number;
+}
+
+function responseIds(stdout: string): Set<number> {
+  const ids = new Set<number>();
+  for (const line of stdout.split('\n')) {
+    if (line === '') continue;
+    try {
+      const parsed = JSON.parse(line) as { id?: unknown; method?: unknown };
+      if (typeof parsed.id === 'number' && parsed.method === undefined) ids.add(parsed.id);
+    } catch {
+      // Junk lines are the purity assertion's business, not the session driver's.
+    }
+  }
+  return ids;
+}
+
+export function runRawSession(options: RawSessionOptions): Promise<RawSessionResult> {
+  const { env, messages, waitForIds, timeoutMs = 10_000 } = options;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [ENTRY], {
+      env: { PATH: process.env.PATH ?? '', ...env },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    let sentRest = false;
+    let stdinEndedAt = 0;
+    let settled = false;
+
+    const [first, ...rest] = messages;
+    const firstId = (first as { id?: number } | undefined)?.id;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill('SIGKILL');
+      const have = responseIds(stdout);
+      const missing = waitForIds.filter((id) => !have.has(id));
+      reject(
+        new Error(
+          `raw session timed out after ${String(timeoutMs)} ms; missing response ids: ${missing.join(', ')}`,
+        ),
+      );
+    }, timeoutMs);
+
+    const advance = (): void => {
+      const have = responseIds(stdout);
+      if (!sentRest && firstId !== undefined && have.has(firstId)) {
+        sentRest = true;
+        for (const message of rest) child.stdin.write(`${JSON.stringify(message)}\n`);
+      }
+      if (sentRest && stdinEndedAt === 0 && waitForIds.every((id) => have.has(id))) {
+        stdinEndedAt = Date.now();
+        child.stdin.end();
+      }
+    };
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+      advance();
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on('exit', (exitCode) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const exitMs = stdinEndedAt === 0 ? -1 : Date.now() - stdinEndedAt;
+      resolve({ stdout, stderr, exitCode, exitMs });
+    });
+
+    if (first !== undefined) child.stdin.write(`${JSON.stringify(first)}\n`);
+  });
+}
+
+export function runNodeScript(
+  scriptPath: string,
+): Promise<{ stdout: string; exitCode: number | null }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [scriptPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.on('error', reject);
+    child.on('exit', (exitCode) => {
+      resolve({ stdout, exitCode });
+    });
+  });
+}

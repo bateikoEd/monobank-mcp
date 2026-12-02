@@ -3,6 +3,14 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  INITIALIZED_NOTIFICATION,
+  assertStdoutIsJsonRpc,
+  initializeRequest,
+  toolsCallRequest,
+  toolsListRequest,
+} from '../helpers/json-rpc.js';
+import { runNodeScript, runRawSession } from '../helpers/spawn.js';
 
 // D-18: tests run against the built artifact; vitest globalSetup builds dist/ first.
 const entry = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
@@ -124,5 +132,43 @@ describe('instructions', () => {
     const tool = tools.find((t) => t.name === 'get_client_info');
     expect(tool?.description).toContain('MONOBANK_TOKEN');
     expect(tool?.description).toContain('60 seconds');
+  });
+});
+
+describe('stdout', () => {
+  it('carries only JSON-RPC lines on the no-token startup path (FOUND-02, D-18)', async () => {
+    const { stdout } = await runRawSession({
+      env: {},
+      messages: [
+        initializeRequest(1),
+        INITIALIZED_NOTIFICATION,
+        toolsListRequest(2),
+        toolsCallRequest(3, 'get_client_info', {}),
+      ],
+      waitForIds: [1, 2, 3],
+    });
+    const messages = assertStdoutIsJsonRpc(stdout, 3);
+    const ids = messages.map((m) => m.id);
+    expect(ids).toEqual(expect.arrayContaining([1, 2, 3]));
+  });
+
+  it('negative control: the checker throws on a script that prints a non-JSON line', async () => {
+    const fixture = fileURLToPath(new URL('../fixtures/not-json.mjs', import.meta.url));
+    const { stdout, exitCode } = await runNodeScript(fixture);
+    expect(exitCode).toBe(0);
+    expect(() => assertStdoutIsJsonRpc(stdout, 1)).toThrow(/not JSON/);
+  });
+});
+
+describe('stdin close', () => {
+  it('exits 0 within 2 seconds after stdin closes (D-09)', async () => {
+    const { exitCode, exitMs } = await runRawSession({
+      env: {},
+      messages: [initializeRequest(1)],
+      waitForIds: [1],
+    });
+    expect(exitCode).toBe(0);
+    expect(exitMs).toBeGreaterThanOrEqual(0);
+    expect(exitMs).toBeLessThan(2000);
   });
 });
