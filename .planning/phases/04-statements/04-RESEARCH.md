@@ -957,16 +957,21 @@ for (const row of shown) {
 | A11 | Node 22.0 to 22.22 also accepts `Europe/Kyiv` | Kyiv time | Verified only on 22.23.5; the alias fallback covers an older ICU |
 | A12 | `operationAmount` can be "after double conversion" (one Go client comment) | API contract U6 | Label says "Monobank's currencyCode for this item", not "the shop's price" |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+> Resolved by the orchestrator under `--auto`: the researcher's recommendation is adopted for each item, and flags F1 to F9 in 'Flags against CONTEXT.md' are adopted as planning decisions (they correct locked CONTEXT choices D-04, D-07, D-09, D-11, D-14, D-15 and D-17). Anything that needs a real token stays unverified and goes to `04-LIVE-VERIFICATION.md`.
 
 1. **Should an open-ended range use a shorter TTL than 300 s?**
    - What we know: D-09 fixes 300 s and the cache age is printed; the limiter blocks refetch for 60 s anyway; Pitfall 16 suggests short TTLs for ranges that include "now".
    - What's unclear: whether users will be misled by a 5-minute-old "pending" row.
    - Recommendation: keep 300 s (locked), print age and, for open-ended ranges, the line "range ends at the time of the fetch; newer transactions may exist".
+   - **RESOLVED:** keep 300 s.
 2. **Is a pure Unix-seconds `to` worth accepting?**
    - Recommendation: yes (F5), tested, one regex, harmless.
+   - **RESOLVED:** accept 9 to 10 digit Unix seconds for `to`.
 3. **Do we show the "today in Kyiv" date in input errors?**
    - Recommendation: yes (Pitfall 10); numbers and a date computed locally only.
+   - **RESOLVED:** include today's Kyiv date in input-error texts.
 
 ## Environment Availability
 
