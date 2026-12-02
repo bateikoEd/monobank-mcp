@@ -1,8 +1,9 @@
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   INITIALIZED_NOTIFICATION,
   assertStdoutIsJsonRpc,
@@ -170,5 +171,88 @@ describe('stdin close', () => {
     expect(exitCode).toBe(0);
     expect(exitMs).toBeGreaterThanOrEqual(0);
     expect(exitMs).toBeLessThan(2000);
+  });
+});
+
+describe('no token', () => {
+  it('returns an actionable isError result and warns on stderr (FOUND-03, D-06)', async () => {
+    const { client, stderrText } = await connectClient({ env: {} });
+    const result = await client.callTool({ name: 'get_client_info', arguments: {} });
+    expect(result.isError).toBe(true);
+    const text = JSON.stringify(result.content);
+    for (const fragment of [
+      'MONOBANK_TOKEN',
+      'claude_desktop_config.json',
+      '\\"env\\"',
+      'claude mcp add',
+      '-e MONOBANK_TOKEN=',
+    ]) {
+      expect(text).toContain(fragment);
+    }
+    await vi.waitFor(() => {
+      expect(stderrText()).toContain('[monobank-mcp] warn:');
+      expect(stderrText()).toContain('MONOBANK_TOKEN is not set');
+    });
+  });
+});
+
+describe('canary', () => {
+  it('never appears on any output channel (SEC-01, D-12)', async () => {
+    const CANARY = `canary-${randomUUID()}`;
+    const env = { MONOBANK_TOKEN: CANARY };
+    const collected = new Map<string, string>();
+
+    // (a) SDK client session.
+    const { client, stderrText } = await connectClient({ env });
+    collected.set('instructions', client.getInstructions() ?? '');
+    collected.set('tool list', JSON.stringify(await client.listTools()));
+
+    const withToken = await client.callTool({ name: 'get_client_info', arguments: {} });
+    expect(withToken.isError).toBe(true);
+    // Proves the token-present path actually ran.
+    expect(JSON.stringify(withToken.content)).toContain('not implemented yet');
+    collected.set('token-present result', JSON.stringify(withToken));
+
+    const invalid = await client.callTool({
+      name: 'get_client_info',
+      arguments: { refresh: 'yes' },
+    });
+    expect(invalid.isError).toBe(true);
+    collected.set('invalid-arguments result', JSON.stringify(invalid));
+
+    // Research Pitfall 7: an unknown tool is a protocol error, so the call rejects.
+    let rejection = '';
+    await expect(
+      client.callTool({ name: 'no_such_tool', arguments: {} }).catch((error: unknown) => {
+        rejection = error instanceof Error ? error.message : String(error);
+        throw error;
+      }),
+    ).rejects.toBeDefined();
+    collected.set('unknown-tool rejection', rejection);
+    collected.set('client stderr', stderrText());
+
+    // (b) Raw session: stdout and stderr bytes exactly as the server wrote them.
+    const raw = await runRawSession({
+      env,
+      messages: [
+        initializeRequest(1),
+        INITIALIZED_NOTIFICATION,
+        toolsListRequest(2),
+        toolsCallRequest(3, 'get_client_info', {}),
+        toolsCallRequest(4, 'get_client_info', { refresh: 'yes' }),
+        toolsCallRequest(5, 'no_such_tool', {}),
+      ],
+      waitForIds: [1, 2, 3, 4, 5],
+    });
+    assertStdoutIsJsonRpc(raw.stdout, 5);
+    collected.set('raw stdout', raw.stdout);
+    collected.set('raw stderr', raw.stderr);
+
+    // Guard against a vacuous pass: every channel must have produced something.
+    expect(rejection.length).toBeGreaterThan(0);
+    for (const [channel, value] of collected) {
+      expect(value, `${channel} must be inspected, not empty`).not.toBe('');
+      expect(value, `${channel} must not contain the canary`).not.toContain(CANARY);
+    }
   });
 });
