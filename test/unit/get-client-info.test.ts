@@ -11,6 +11,7 @@ import type {
 import { toToolHandler } from '../../src/tools/define-tool.js';
 import { getClientInfo } from '../../src/tools/get-client-info.js';
 import { createFetchStub, jsonResponse, readFixture } from '../helpers/fetch-stub.js';
+import { unusedStatementSource } from '../helpers/statement-factory.js';
 
 // Leak check used by every test in this phase: no PII sentinel may appear in any output.
 const LEAK = /sentinel|9876543210|314159265|3141592\.65/i;
@@ -24,7 +25,14 @@ function handlerFor(clientInfo: ClientInfoSource, token: string | undefined) {
     getRates: () => Promise.reject(new Error('rates must not be called in client info tests')),
   };
   return {
-    handler: toToolHandler(getClientInfo, { token, logError, rates, clientInfo }),
+    handler: toToolHandler(getClientInfo, {
+      token,
+      logError,
+      rates,
+      clientInfo,
+      statements: unusedStatementSource(),
+      now: () => Date.now(),
+    }),
     logError,
   };
 }

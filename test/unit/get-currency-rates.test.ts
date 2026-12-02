@@ -5,6 +5,7 @@ import type { RatesResult, RatesSource } from '../../src/monobank/client.js';
 import { parseRates } from '../../src/monobank/schemas.js';
 import { getCurrencyRates } from '../../src/tools/get-currency-rates.js';
 import { toToolHandler } from '../../src/tools/define-tool.js';
+import { unusedStatementSource } from '../helpers/statement-factory.js';
 
 function loadRates(name: string) {
   const url = new URL(`../fixtures/currency/${name}`, import.meta.url);
@@ -17,7 +18,14 @@ function handlerFor(source: RatesSource) {
     getClientInfo: () =>
       Promise.reject(new Error('clientInfo must not be called in rates handler tests')),
   };
-  return toToolHandler(getCurrencyRates, { token: undefined, logError, rates: source, clientInfo });
+  return toToolHandler(getCurrencyRates, {
+    token: undefined,
+    logError,
+    rates: source,
+    clientInfo,
+    statements: unusedStatementSource(),
+    now: () => Date.now(),
+  });
 }
 
 function stubSource(result: RatesResult): RatesSource {

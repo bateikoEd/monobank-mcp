@@ -27,6 +27,7 @@ import { parseClientInfo, type ClientInfo } from '../../src/monobank/client-info
 import { parseRates, type Rate } from '../../src/monobank/schemas.js';
 import { toToolHandler } from '../../src/tools/define-tool.js';
 import { getNetWorth } from '../../src/tools/get-net-worth.js';
+import { unusedStatementSource } from '../helpers/statement-factory.js';
 
 function fixture(dir: string, name: string): unknown {
   return JSON.parse(
@@ -308,6 +309,8 @@ describe('tool', () => {
       logError,
       rates: { getRates },
       clientInfo: { getClientInfo },
+      statements: unusedStatementSource(),
+      now: () => Date.now(),
     });
     return { handler, getClientInfo, getRates };
   }

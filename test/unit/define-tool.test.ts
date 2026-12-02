@@ -8,6 +8,7 @@ import {
   NotImplementedError,
 } from '../../src/errors.js';
 import { defineTool, toToolHandler } from '../../src/tools/define-tool.js';
+import { unusedStatementSource } from '../helpers/statement-factory.js';
 
 const CANARY = `canary-${randomUUID()}`;
 const inputSchema = z.object({});
@@ -30,7 +31,14 @@ function handlerFor(run: () => string | Promise<string>) {
       Promise.reject(new Error('clientInfo must not be called in define-tool tests')),
   };
   return {
-    handler: toToolHandler(def, { token: CANARY, logError, rates, clientInfo }),
+    handler: toToolHandler(def, {
+      token: CANARY,
+      logError,
+      rates,
+      clientInfo,
+      statements: unusedStatementSource(),
+      now: () => Date.now(),
+    }),
     logError,
   };
 }

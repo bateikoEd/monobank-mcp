@@ -59,6 +59,8 @@ const deps = {
   },
   rates: monobank,
   clientInfo: monobank,
+  statements: monobank,
+  now: () => Date.now(),
 };
 
 const handle = serveStdio(() => createServer(deps), {

@@ -4,6 +4,7 @@ import { ENDPOINTS } from './monobank/endpoints.js';
 import { getClientInfo } from './tools/get-client-info.js';
 import { getCurrencyRates } from './tools/get-currency-rates.js';
 import { getNetWorth } from './tools/get-net-worth.js';
+import { getStatement } from './tools/get-statement.js';
 import type { ToolDeps } from './tools/define-tool.js';
 import { registerTool } from './tools/register.js';
 
@@ -32,5 +33,6 @@ export function createServer(deps: ToolDeps): McpServer {
   registerTool(server, getClientInfo, deps);
   registerTool(server, getCurrencyRates, deps);
   registerTool(server, getNetWorth, deps);
+  registerTool(server, getStatement, deps);
   return server;
 }

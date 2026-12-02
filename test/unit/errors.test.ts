@@ -130,6 +130,8 @@ describe('through the tool handler', () => {
       logError: () => undefined,
       rates: client,
       clientInfo: client,
+      statements: client,
+      now: () => Date.now(),
     });
     return { handler, stub };
   }

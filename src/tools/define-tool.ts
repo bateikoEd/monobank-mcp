@@ -1,6 +1,7 @@
 import type * as z from 'zod/v4';
 import { toToolError } from '../errors.js';
 import type { ClientInfoSource, RatesSource } from '../monobank/client.js';
+import type { StatementSource } from '../monobank/statement-schema.js';
 
 // D-07: the single chokepoint for tool errors. The SDK forwards a thrown message
 // verbatim to the model, so every failure is mapped to static text here.
@@ -16,6 +17,10 @@ export interface ToolDeps {
   logError: (message: string) => void;
   rates: RatesSource;
   clientInfo: ClientInfoSource;
+  // The statement client seam (the same MonobankClient instance in production).
+  statements: StatementSource;
+  // The clock is injected so tests and the range planner never read the real time.
+  now: () => number;
 }
 
 export interface ToolDef<S extends z.ZodObject> {
