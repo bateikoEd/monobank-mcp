@@ -30,18 +30,19 @@ created: "2026-12-02"
 | TOOL-02 | Accounts and jars output, per-currency grouping, credit own funds, cashback as given, hostile title, dropped caveat | unit | `npx vitest run test/unit/get-client-info.test.ts` | ❌ Wave 0 |
 | TOOL-02 | Real server returns client info over stdio with a token; absent without token; `tools/list` shows both tools with `readOnlyHint` and described fields | e2e | `npx vitest run test/e2e/client-info.test.ts test/e2e/stdio.test.ts` | ❌ Wave 0 (client-info), ✅ stdio (to update) |
 | TOOL-05 | Net worth fixture total 94923.27, `includeJars`, cross-rate fallback, not-converted, rates unavailable is non-error, UAH-only makes no rates call | unit | `npx vitest run test/unit/net-worth.test.ts` | ❌ Wave 0 |
-| TOOL-05 | No request to any statement path during `get_net_worth`; one client-info and one currency request | e2e | `npx vitest run test/e2e/client-info.test.ts -t "net worth"` | ❌ Wave 0 |
-| NORM-01 | `formatMinor`, `decimalOf`, `convertMinor` tables, exponent 0/2/3, negatives, tie rounding, no float operators in money source | unit | `npx vitest run test/unit/money.test.ts` | ❌ Wave 0 |
+| TOOL-05 | No request to any statement path during `get_net_worth`; one client-info and one currency request | e2e | `npx vitest run test/e2e/net-worth.test.ts` | ❌ Wave 0 (plan 03-04) |
+| NORM-01 | `formatMinor` and `formatAmount` tables, exponent 0/2/3, negatives, null exponents, no float operators in money source | unit | `npx vitest run test/unit/money.test.ts` | ❌ Wave 0 (plan 03-03) |
+| NORM-01 | `decimalOf`, `formatDecimal`, `convertMinor` tables, tie rounding, 200-case property loop, no float operators in conversion source | unit | `npx vitest run test/unit/decimal.test.ts` | ❌ Wave 0 (plan 03-04) |
 | NORM-01 | Float, non-integer and above-2^53 amounts are rejected by the schema; withdrawn/unknown exponent shows minor only | unit | `npx vitest run test/unit/client-info-schema.test.ts test/unit/get-client-info.test.ts` | ❌ Wave 0 |
 | NORM-04 | No cross-currency total in `get_client_info`; conversion only in net worth and labelled | unit | `npx vitest run test/unit/get-client-info.test.ts test/unit/net-worth.test.ts` | ❌ Wave 0 |
 | RELI-01 | Limiter 59.999 s / 60 s, failed-attempt stamping, cooldown, backwards clock, per-bucket | unit | `npx vitest run test/unit/rate-limiter.test.ts` | ❌ Wave 0 |
 | RELI-01 | Cache TTL, in-flight dedup shared by both tools, stale matrix, sticky auth, shared IP block, 429 cooldown | unit | `npx vitest run test/unit/client-info.test.ts` | ❌ Wave 0 |
-| RELI-01 | Fail-fast with `retryAfterSeconds` end to end (503 then second call, upstream hit once) | e2e | `npx vitest run test/e2e/client-info.test.ts -t "fail fast"` | ❌ Wave 0 |
+| RELI-01 | Fail-fast with `retryAfterSeconds` end to end (503 then second call, upstream hit once) | e2e | `npx vitest run test/e2e/client-info-limits.test.ts -t "fail fast"` | ❌ Wave 0 (plan 03-05) |
 | RELI-01 | `AuthError` and local `RateLimitedError` texts static; 403 JSON vs non-JSON; 401; 429 | unit | `npx vitest run test/unit/http.test.ts test/unit/errors.test.ts` | ✅ (extend) |
 | SEC-02 | Sentinels for iban, maskedPan, sendId, clientId, name, webHookUrl, permissions, managedClients tin never appear in parse result or any output | unit | `npx vitest run test/unit/client-info-schema.test.ts test/unit/get-client-info.test.ts` | ❌ Wave 0 |
-| SEC-02 | Same sentinels absent from the stdio result, stderr and raw stdout | e2e | `npx vitest run test/e2e/client-info.test.ts -t "sentinel"` | ❌ Wave 0 |
-| D-01/D-22 | `x-token` equals the canary on client-info, absent on `/bank/currency`; canary on no channel; client `JSON.stringify`/`inspect` clean | unit + e2e | `npx vitest run test/unit/client-info.test.ts test/unit/http.test.ts test/e2e/client-info.test.ts test/e2e/stdio.test.ts -t "canary\|x-token"` | ❌ Wave 0 / ✅ (update) |
-| D-02/D-03 | Base URL allow-list (26 cases), credentials rejected, startup exit 1 and warning | unit + e2e | `npx vitest run test/unit/config.test.ts test/e2e/client-info.test.ts -t "base url\|startup"` | ✅ (extend) |
+| SEC-02 | Same sentinels absent from the stdio result, stderr and raw stdout | e2e | `npx vitest run test/e2e/client-info.test.ts -t "PII"` | ❌ Wave 0 (plan 03-01) |
+| D-01/D-22 | `x-token` equals the canary on client-info, absent on `/bank/currency`; canary on no channel on success and failure paths; client `JSON.stringify`/`inspect` clean | unit + e2e | `npx vitest run test/unit/client-info.test.ts test/unit/http.test.ts test/e2e/client-info.test.ts test/e2e/client-info-limits.test.ts test/e2e/net-worth.test.ts test/e2e/stdio.test.ts` | ❌ Wave 0 / ✅ (update) (plans 03-01, 03-04, 03-05) |
+| D-02/D-03 | Base URL allow-list (26 cases), credentials rejected, token sanity, startup exit 1; host-only warning | unit + e2e | `npx vitest run test/unit/config.test.ts test/e2e/startup.test.ts test/e2e/client-info.test.ts` | ✅ (extend) / ❌ Wave 0 (plans 03-02, 03-01) |
 | D-17 | `sanitizeText` | unit | `npx vitest run test/unit/text.test.ts` | ❌ Wave 0 |
 | D-23 | Rate bounds and `formatRate(1e30)`, `(1e-13)` | unit | `npx vitest run test/unit/rates.test.ts test/unit/schemas.test.ts` | ✅ (extend) |
 | D-24 | Generator validates and escapes; committed `src/data/currencies.ts` still satisfies the invariants test | unit | `npx vitest run test/unit/currency.test.ts` plus `node scripts/generate-currencies.mjs` with the downloaded ISO lists reproducing the committed file (manual, lists are not committed) | ✅ |
@@ -54,8 +55,8 @@ created: "2026-12-02"
 - **Phase gate:** full suite green and `npm run smoke` green before `/gsd-verify-work`; max feedback latency 15 s
 
 ### Wave 0 Gaps
-- [ ] `test/unit/{money,text,rate-limiter,client-info-schema,client-info,get-client-info,net-worth}.test.ts`
-- [ ] `test/e2e/client-info.test.ts`
+- [ ] `test/unit/{money,text,rate-limiter,client-info-schema,client-info,get-client-info,net-worth,decimal}.test.ts`
+- [ ] `test/e2e/{client-info,client-info-limits,net-worth,startup}.test.ts` (separate files so the wave-2 plans never share a test file)
 - [ ] `test/fixtures/client-info/*` (list above)
 - [ ] `test/helpers/fake-monobank.ts` route support and `requestsTo`; `test/helpers/` `childEnv` helper that refuses a token without a base URL; `readClientInfoFixture`
 - [ ] Updates to `test/e2e/stdio.test.ts`, `test/unit/define-tool.test.ts` (new `ToolDeps` member), `errors.test.ts`, `http.test.ts`, `config.test.ts`, `rates.test.ts`
