@@ -4,7 +4,7 @@ import {
   RateLimitedError,
   UpstreamError,
 } from '../errors.js';
-import { IP_BLOCK_COOLDOWN_SECONDS, type Endpoint } from './endpoints.js';
+import { IP_BLOCK_COOLDOWN_SECONDS, MAX_BODY_BYTES, type Endpoint } from './endpoints.js';
 
 // D-08: no token field. The public endpoint never carries the personal-token header (D-04, T-02-04).
 export interface HttpDeps {
@@ -32,11 +32,37 @@ export function parseRetryAfter(header: string | null, fallbackSeconds: number):
   return Math.min(RETRY_AFTER_MAX_SECONDS, Math.max(RETRY_AFTER_MIN_SECONDS, seconds));
 }
 
+interface BodyRead {
+  readonly text: string;
+  readonly truncated: boolean;
+}
+
+// D-09 refinement, T-02-14: read at most MAX_BODY_BYTES. Once the total passes the cap the stream
+// is cancelled and the body is reported as truncated, so a hostile endpoint cannot make the
+// server buffer an unbounded body. The caller's abort timeout still covers every read.
+async function readCappedText(res: Response): Promise<BodyRead> {
+  if (res.body === null) return { text: '', truncated: false };
+  const reader: ReadableStreamDefaultReader<Uint8Array> = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return { text: '', truncated: true };
+    }
+    chunks.push(value);
+  }
+  return { text: Buffer.concat(chunks).toString('utf8'), truncated: false };
+}
+
 // D-09: text first, status code before any parse, one attempt, no retry, no sleep (RELI-03).
 // Upstream bodies and caught errors are never read into a message (T-02-05).
 export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unknown> {
   let res: Response;
-  let text: string;
+  let body: BodyRead;
   try {
     res = await deps.fetch(joinUrl(deps.baseUrl, endpoint.path), {
       method: 'GET',
@@ -46,7 +72,7 @@ export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unkno
       signal: AbortSignal.timeout(deps.timeoutMs),
     });
     // The body read is covered by the same timeout signal.
-    text = await res.text();
+    body = await readCappedText(res);
   } catch {
     throw new UpstreamError('network');
   }
@@ -61,8 +87,9 @@ export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unkno
     );
   }
   if (!res.ok) throw new UpstreamError(res.status >= 500 ? 'server' : 'status', res.status);
+  if (body.truncated) throw new MalformedResponseError();
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(body.text) as unknown;
   } catch {
     throw new MalformedResponseError();
   }
