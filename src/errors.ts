@@ -8,6 +8,19 @@ export class ConfigError extends Error {
   }
 }
 
+// D-07: startup-time failure for an invalid environment. Built from variable names
+// only: a zod issue message or input can echo the offending value (a URL, or worse).
+export class EnvValidationError extends Error {
+  readonly variables: readonly string[];
+
+  constructor(variables: readonly string[]) {
+    const names = variables.length > 0 ? variables.join(', ') : 'unknown';
+    super(`Invalid environment variable(s): ${names}. Fix or unset them and restart the server.`);
+    this.name = 'EnvValidationError';
+    this.variables = variables;
+  }
+}
+
 export class NotImplementedError extends Error {
   readonly tool: string;
 
