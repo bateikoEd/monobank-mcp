@@ -129,6 +129,11 @@ describe('instructions', () => {
       'without MONOBANK_TOKEN',
       'at most every 5 minutes',
       '300 seconds',
+      'get_statement',
+      'get_client_info',
+      '31 days',
+      '500',
+      'nextTo',
     ]) {
       expect(instructions).toContain(fragment);
     }
@@ -140,6 +145,9 @@ describe('instructions', () => {
     expect(tool?.description).toContain('60 seconds');
     const rates = tools.find((t) => t.name === 'get_currency_rates');
     expect(rates?.description).toContain('without MONOBANK_TOKEN');
+    const statement = tools.find((t) => t.name === 'get_statement');
+    expect(statement?.description).toContain('MONOBANK_TOKEN');
+    expect(statement?.description).toContain('60 seconds');
   });
 });
 

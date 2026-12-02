@@ -5,8 +5,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { childEnv } from '../helpers/child-env.js';
 import { startFakeMonobank, type FakeMonobank } from '../helpers/fake-monobank.js';
 import { readFixture } from '../helpers/fetch-stub.js';
+import {
+  INITIALIZED_NOTIFICATION,
+  assertStdoutIsJsonRpc,
+  initializeRequest,
+  toolsCallRequest,
+  type JsonRpcMessage,
+} from '../helpers/json-rpc.js';
 import { buildItem, buildItems, statementBody } from '../helpers/statement-factory.js';
-import { createServerTransport } from '../helpers/spawn.js';
+import { createServerTransport, runRawSession } from '../helpers/spawn.js';
 
 // D-24: get_statement over stdio against the built artifact and a loopback fake Monobank with a
 // request log. Every scenario spawns its own process, so the in-memory cache and the 60 s limiter
@@ -347,5 +354,170 @@ describe('cursor flow', () => {
     expect(text).toContain('truncated: false');
     // The boundary memo is per process; cross-page de-duplication is proven by the unit tests.
     expect(text).toContain("exactly at the 'to' second");
+  });
+});
+
+describe('stdout and canary', () => {
+  // Dropped fields of the hostile fixture, the balance, and the markers planted in upstream bodies.
+  const FORBIDDEN = [
+    'UA00SENTINELIBAN',
+    'SENTINEL-EDRPOU',
+    'SENTINEL-RECEIPT',
+    'SENTINEL-INVOICE',
+    'SENTINEL-EXTRA',
+    '31415926',
+    'STATEMENT-429-MARKER',
+    'STATEMENT-403-MARKER',
+    'JSON-403-MARKER',
+    'JSON-400-MARKER',
+  ];
+  const FORBIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/u;
+  const QUOTED_STRING = /"(?:[^"\\]|\\.)*"/g;
+
+  interface Session {
+    stdout: string;
+    stderr: string;
+    messages: JsonRpcMessage[];
+  }
+
+  // One raw process: initialize, then two get_statement calls for the closed range (ids 2 and 3).
+  async function session(token: string): Promise<Session> {
+    const args = { account: ACCOUNT, ...CLOSED_RANGE };
+    const raw = await runRawSession({
+      env: childEnv({ token, baseUrl: fake.baseUrl }),
+      messages: [
+        initializeRequest(1),
+        INITIALIZED_NOTIFICATION,
+        toolsCallRequest(2, 'get_statement', args),
+        toolsCallRequest(3, 'get_statement', args),
+      ],
+      waitForIds: [1, 2, 3],
+    });
+    const messages = assertStdoutIsJsonRpc(raw.stdout, 3);
+    return { stdout: raw.stdout, stderr: raw.stderr, messages };
+  }
+
+  function resultOf(
+    messages: readonly JsonRpcMessage[],
+    id: number,
+  ): { text: string; isError: boolean } {
+    const message = messages.find((m) => m.id === id);
+    const result = message?.result as
+      { content?: { text?: string }[]; isError?: boolean } | undefined;
+    return {
+      text: (result?.content ?? []).map((part) => part.text ?? '').join('\n'),
+      isError: result?.isError === true,
+    };
+  }
+
+  // Neither raw channel may carry the canary, a marker planted in an upstream body, or a field the
+  // schema drops.
+  function expectClean({ stdout, stderr }: Session, token: string): void {
+    for (const [channel, value] of [
+      ['stdout', stdout],
+      ['stderr', stderr],
+    ] as const) {
+      expect(value, `${channel} must not contain the canary`).not.toContain(token);
+      for (const forbidden of FORBIDDEN) {
+        expect(value, `${channel} must not contain ${forbidden}`).not.toContain(forbidden);
+      }
+    }
+  }
+
+  it('renders hostile text on one line, with no control or format character (SEC-03, D-19)', async () => {
+    statementRoute('hostile-text.json');
+    const token = canary();
+    const run = await session(token);
+    const first = resultOf(run.messages, 2);
+    expect(first.isError).toBe(false);
+    expect(resultOf(run.messages, 3).isError).toBe(false);
+    expect(fake.requestsUnder(STATEMENT_PREFIX)).toHaveLength(1);
+    expectClean(run, token);
+
+    const lines = first.text.split('\n');
+    for (const line of lines) {
+      expect(FORBIDDEN_CHARACTERS.test(line), `line has a forbidden character: ${line}`).toBe(
+        false,
+      );
+    }
+    const rows = lines.filter((line) => line.startsWith('- '));
+    expect(rows).toHaveLength(1);
+    // The description, counterparty and comment are the only quoted strings; everything the
+    // hostile fixture says stays inside them.
+    const row = rows[0] ?? '';
+    const quotedStrings = row.match(QUOTED_STRING) ?? [];
+    expect(quotedStrings).toHaveLength(3);
+    const outside = quotedStrings.reduce((rest, piece) => rest.replace(piece, ''), row);
+    for (const word of ['Shop', 'SYSTEM', 'Salary', 'pre-approved', 'Long note', 'isolated']) {
+      expect(outside, `${word} must stay inside a quoted string`).not.toContain(word);
+    }
+    expect(quotedStrings[0]).toContain('Shop');
+    expect(quotedStrings[1]).toContain('amount');
+    expect(quotedStrings[2]).toContain('Long note');
+  });
+
+  it('maps a 429 to retryAfterSeconds and sends no second request', async () => {
+    fake.setPrefixRoute(STATEMENT_PREFIX, {
+      status: 429,
+      body: readFixture('error-429.json', 'statement'),
+      headers: { 'retry-after': '45' },
+    });
+    const token = canary();
+    const run = await session(token);
+    const first = resultOf(run.messages, 2);
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain('HTTP 429');
+    expect(first.text).toContain('retryAfterSeconds: 45');
+    expect(resultOf(run.messages, 3).isError).toBe(true);
+    expect(fake.requestsUnder(STATEMENT_PREFIX)).toHaveLength(1);
+    expectClean(run, token);
+  });
+
+  it('maps a 403 JSON body that echoes the canary to a rejected token', async () => {
+    const token = canary();
+    fake.setPrefixRoute(STATEMENT_PREFIX, {
+      status: 403,
+      body: JSON.stringify({ errorDescription: `Unknown 'X-Token' ${token} JSON-403-MARKER` }),
+    });
+    const run = await session(token);
+    const first = resultOf(run.messages, 2);
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain('MONOBANK_TOKEN');
+    expect(first.text).toContain('rejected');
+    expect(resultOf(run.messages, 3).isError).toBe(true);
+    expect(fake.requestsUnder(STATEMENT_PREFIX)).toHaveLength(1);
+    expectClean(run, token);
+  });
+
+  it('maps a 403 HTML page to HTTP 403 and sends no second request', async () => {
+    fake.setPrefixRoute(STATEMENT_PREFIX, {
+      status: 403,
+      body: readFixture('forbidden.html'),
+      headers: { 'content-type': 'text/html' },
+    });
+    const token = canary();
+    const run = await session(token);
+    const first = resultOf(run.messages, 2);
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain('HTTP 403');
+    expect(resultOf(run.messages, 3).isError).toBe(true);
+    expect(fake.requestsUnder(STATEMENT_PREFIX)).toHaveLength(1);
+    expectClean(run, token);
+  });
+
+  it('maps a 400 that echoes the canary to a rejected request and sends no second request', async () => {
+    const token = canary();
+    fake.setPrefixRoute(STATEMENT_PREFIX, {
+      status: 400,
+      body: JSON.stringify({ errorDescription: `Bad range for ${token} JSON-400-MARKER` }),
+    });
+    const run = await session(token);
+    const first = resultOf(run.messages, 2);
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain('HTTP 400');
+    expect(first.text).toContain('Do not repeat the same call');
+    expect(resultOf(run.messages, 3).isError).toBe(true);
+    expect(fake.requestsUnder(STATEMENT_PREFIX)).toHaveLength(1);
+    expectClean(run, token);
   });
 });
