@@ -1,4 +1,5 @@
 import type { Logger } from '../logger.js';
+import { TtlCache } from './cache.js';
 import { ENDPOINTS } from './endpoints.js';
 import { getJson, type HttpDeps } from './http.js';
 import { parseRates, type Rate } from './schemas.js';
@@ -27,7 +28,7 @@ export interface RatesSource {
 
 export interface MonobankClientOptions {
   readonly fetch: typeof fetch;
-  // Injected clock. The cache and cooldowns (plan 02-05) read it; the tracer passes it already.
+  // Injected clock. The cache and the cooldowns read it.
   readonly now: () => number;
   readonly baseUrl: string;
   readonly timeoutMs: number;
@@ -39,6 +40,8 @@ export interface MonobankClientOptions {
 export class MonobankClient implements RatesSource {
   readonly #http: HttpDeps;
   readonly #logger: Pick<Logger, 'info' | 'warn'>;
+  // D-15: holds only the validated public rates array, never anything token-bearing or personal.
+  readonly #cache: TtlCache<readonly Rate[]>;
 
   constructor(options: MonobankClientOptions) {
     this.#http = {
@@ -48,14 +51,23 @@ export class MonobankClient implements RatesSource {
       userAgent: options.userAgent,
     };
     this.#logger = options.logger;
+    this.#cache = new TtlCache(options.now);
   }
 
   async getRates(): Promise<RatesResult> {
+    const hit = await this.#cache.getOrLoad('rates', ENDPOINTS.currency.ttlSeconds * 1000, () =>
+      this.#loadRates(),
+    );
+    return { rates: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
+  }
+
+  async #loadRates(): Promise<readonly Rate[]> {
     const { rates, dropped } = parseRates(await getJson(this.#http, ENDPOINTS.currency));
-    // Count only: entry contents never reach the log.
+    // Counts only: entry contents never reach the log.
     if (dropped > 0) {
       this.#logger.warn(`dropped ${String(dropped)} malformed entries from the currency response`);
     }
-    return { rates, ageSeconds: 0, stale: false };
+    this.#logger.info(`fetched ${String(rates.length)} currency pairs`);
+    return rates;
   }
 }

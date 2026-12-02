@@ -154,3 +154,26 @@ describe('rates over stdio', () => {
     expect(messages.map((m) => m.id)).toEqual(expect.arrayContaining([1, 2]));
   });
 });
+
+describe('cache', () => {
+  it('serves a second sequential call from the cache with one upstream request', async () => {
+    const { client } = await connectClient({ MONOBANK_API_BASE_URL: fake.baseUrl });
+    const first = await client.callTool({ name: 'get_currency_rates', arguments: {} });
+    const second = await client.callTool({ name: 'get_currency_rates', arguments: {} });
+    expect(first.isError).not.toBe(true);
+    expect(second.isError).not.toBe(true);
+    expect(textOf(first)).toContain('fetched now');
+    expect(textOf(second)).toContain('USD/UAH');
+    expect(fake.seen).toHaveLength(1);
+  });
+
+  it('shares one upstream request between concurrent calls in a fresh session', async () => {
+    const { client } = await connectClient({ MONOBANK_API_BASE_URL: fake.baseUrl });
+    const results = await Promise.all([
+      client.callTool({ name: 'get_currency_rates', arguments: {} }),
+      client.callTool({ name: 'get_currency_rates', arguments: {} }),
+    ]);
+    for (const result of results) expect(result.isError).not.toBe(true);
+    expect(fake.seen).toHaveLength(1);
+  });
+});
