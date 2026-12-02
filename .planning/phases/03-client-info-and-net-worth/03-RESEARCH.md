@@ -744,16 +744,22 @@ A checklist file (for example `03-LIVE-VERIFICATION.md`) with blank result field
 | A10 | The ~24 h IP-block duration (community README, not official) | Constants | Local cooldown is conservative; Phase 2 already carries this as data |
 | A11 | `goal` of 0 or absent means no goal | Output | Cosmetic |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+> Resolved by the orchestrator under `--auto`: the researcher's recommendation is adopted for each item, and the 12 items in 'Flagged Issues in CONTEXT.md' are also adopted as planning decisions (they refine the auto-selected CONTEXT choices). Where an item needs a real token it stays an unverified note for the optional manual spike (D-29).
 
 1. **Include IP-block in the stale list (F-3)?**
    - Known: Phase 2 does; D-19 does not name it.
    - Recommendation: include, flag to the user as a small extension. Low risk, labelled output.
+   - **RESOLVED:** include IP-block in the stale list.
 2. **Do `fop`/`eAid` accounts count toward "net worth"?**
    - Known: the spec gives no guidance; they are the user's accounts.
    - Recommendation: include by default and print the account type; no new argument in this phase.
+   - **RESOLVED:** include fop and eAid accounts, labelled by type.
 3. **Does a real response omit `jars` when there are none?** Unknown until a live response is seen; the schema tolerates both.
+   - **RESOLVED:** tolerate both; a manual-spike note.
 4. **Is the 60 s window shared with statements?** Unknown; Phase 4 flips one data field if so.
+   - **RESOLVED:** per-endpoint bucket for now; manual-spike note.
 
 ## Runtime State Inventory
 
