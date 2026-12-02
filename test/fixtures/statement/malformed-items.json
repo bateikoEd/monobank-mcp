@@ -1,0 +1,54 @@
+[
+  {
+    "id": "mal-0001",
+    "time": 1794327761,
+    "description": "Valid one",
+    "mcc": 5411,
+    "hold": false,
+    "amount": -1000,
+    "operationAmount": -1000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0
+  },
+  {
+    "id": "mal-0002",
+    "time": 1794253205,
+    "description": "Float amount",
+    "mcc": 5411,
+    "hold": false,
+    "amount": 1.5,
+    "operationAmount": 1.5,
+    "currencyCode": 980
+  },
+  {
+    "id": "bad id",
+    "time": 1794253205,
+    "description": "Id with a space",
+    "mcc": 5411,
+    "hold": false,
+    "amount": -1000,
+    "currencyCode": 980
+  },
+  {
+    "id": "mal-0004",
+    "time": "1794326400",
+    "description": "Time as a string",
+    "mcc": 5411,
+    "hold": false,
+    "amount": -1000,
+    "currencyCode": 980
+  },
+  {
+    "id": "mal-0005",
+    "time": 1794124800,
+    "description": "Valid two",
+    "mcc": 5814,
+    "hold": false,
+    "amount": -2000,
+    "operationAmount": -2000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0
+  }
+]

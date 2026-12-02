@@ -1,0 +1,16 @@
+[
+  {
+    "id": "cbm-0001",
+    "time": 1794327761,
+    "description": "Airline ticket office",
+    "mcc": 4511,
+    "originalMcc": 4511,
+    "hold": false,
+    "amount": -50000,
+    "operationAmount": -50000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 12,
+    "balance": 450000
+  }
+]
