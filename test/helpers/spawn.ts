@@ -1,5 +1,7 @@
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assertSafeChildEnv } from './child-env.js';
 
 // D-18: tests run against the built artifact.
 export const ENTRY = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
@@ -35,8 +37,11 @@ function responseIds(stdout: string): Set<number> {
   return ids;
 }
 
+// F-9: the only e2e spawn paths are runRawSession and createServerTransport, and both refuse an
+// unsafe env before any process exists. Throws synchronously, not as a rejected promise.
 export function runRawSession(options: RawSessionOptions): Promise<RawSessionResult> {
   const { env, messages, waitForIds, timeoutMs = 10_000 } = options;
+  assertSafeChildEnv(env);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [ENTRY], {
       env: { PATH: process.env.PATH ?? '', ...env },
@@ -98,6 +103,21 @@ export function runRawSession(options: RawSessionOptions): Promise<RawSessionRes
     });
 
     if (first !== undefined) child.stdin.write(`${JSON.stringify(first)}\n`);
+  });
+}
+
+/**
+ * The SDK client transport for dist/index.js with exactly the given env (never process.env, so a
+ * developer's own MONOBANK_TOKEN cannot reach the child). Not started: the client's connect does
+ * that. Throws synchronously for an unsafe env, before any process is spawned.
+ */
+export function createServerTransport(env: Record<string, string>): StdioClientTransport {
+  assertSafeChildEnv(env);
+  return new StdioClientTransport({
+    command: process.execPath,
+    args: [ENTRY],
+    env,
+    stderr: 'pipe',
   });
 }
 

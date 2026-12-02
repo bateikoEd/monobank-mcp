@@ -1,9 +1,11 @@
 import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { childEnv } from '../helpers/child-env.js';
+import { startFakeMonobank } from '../helpers/fake-monobank.js';
+import { readFixture } from '../helpers/fetch-stub.js';
 import {
   INITIALIZED_NOTIFICATION,
   assertStdoutIsJsonRpc,
@@ -11,10 +13,9 @@ import {
   toolsCallRequest,
   toolsListRequest,
 } from '../helpers/json-rpc.js';
-import { runNodeScript, runRawSession } from '../helpers/spawn.js';
+import { createServerTransport, runNodeScript, runRawSession } from '../helpers/spawn.js';
 
 // D-18: tests run against the built artifact; vitest globalSetup builds dist/ first.
-const entry = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 const pkg = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
 ) as { version: string };
@@ -35,12 +36,7 @@ const open: Connected[] = [];
 async function connectClient(options: ConnectOptions = {}): Promise<Connected> {
   const { env = {}, negotiation = 'legacy' } = options;
   // An explicit env object always, so the developer's own MONOBANK_TOKEN never reaches the child.
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [entry],
-    env,
-    stderr: 'pipe',
-  });
+  const transport = createServerTransport(env);
   let stderr = '';
   transport.stderr?.on('data', (chunk: Buffer) => {
     stderr += chunk.toString('utf8');
@@ -207,60 +203,69 @@ describe('no token', () => {
 describe('canary', () => {
   it('never appears on any output channel (SEC-01, D-12)', async () => {
     const CANARY = `canary-${randomUUID()}`;
-    const env = { MONOBANK_TOKEN: CANARY };
-    const collected = new Map<string, string>();
-
-    // (a) SDK client session.
-    const { client, stderrText } = await connectClient({ env });
-    collected.set('instructions', client.getInstructions() ?? '');
-    collected.set('tool list', JSON.stringify(await client.listTools()));
-
-    const withToken = await client.callTool({ name: 'get_client_info', arguments: {} });
-    expect(withToken.isError).toBe(true);
-    // Proves the token-present path actually ran.
-    expect(JSON.stringify(withToken.content)).toContain('not implemented yet');
-    collected.set('token-present result', JSON.stringify(withToken));
-
-    const invalid = await client.callTool({
-      name: 'get_client_info',
-      arguments: { refresh: 'yes' },
+    // F-9: the token only ever reaches a local fake, through the guarded env builder.
+    const fake = await startFakeMonobank({
+      status: 200,
+      body: readFixture('ok-multi-currency.json', 'client-info'),
     });
-    expect(invalid.isError).toBe(true);
-    collected.set('invalid-arguments result', JSON.stringify(invalid));
+    try {
+      const env = childEnv({ token: CANARY, baseUrl: fake.baseUrl });
+      const collected = new Map<string, string>();
 
-    // Research Pitfall 7: an unknown tool is a protocol error, so the call rejects.
-    let rejection = '';
-    await expect(
-      client.callTool({ name: 'no_such_tool', arguments: {} }).catch((error: unknown) => {
-        rejection = error instanceof Error ? error.message : String(error);
-        throw error;
-      }),
-    ).rejects.toBeDefined();
-    collected.set('unknown-tool rejection', rejection);
-    collected.set('client stderr', stderrText());
+      // (a) SDK client session.
+      const { client, stderrText } = await connectClient({ env });
+      collected.set('instructions', client.getInstructions() ?? '');
+      collected.set('tool list', JSON.stringify(await client.listTools()));
 
-    // (b) Raw session: stdout and stderr bytes exactly as the server wrote them.
-    const raw = await runRawSession({
-      env,
-      messages: [
-        initializeRequest(1),
-        INITIALIZED_NOTIFICATION,
-        toolsListRequest(2),
-        toolsCallRequest(3, 'get_client_info', {}),
-        toolsCallRequest(4, 'get_client_info', { refresh: 'yes' }),
-        toolsCallRequest(5, 'no_such_tool', {}),
-      ],
-      waitForIds: [1, 2, 3, 4, 5],
-    });
-    assertStdoutIsJsonRpc(raw.stdout, 5);
-    collected.set('raw stdout', raw.stdout);
-    collected.set('raw stderr', raw.stderr);
+      const withToken = await client.callTool({ name: 'get_client_info', arguments: {} });
+      expect(withToken.isError).toBe(true);
+      // Proves the token-present path actually ran.
+      expect(JSON.stringify(withToken.content)).toContain('not implemented yet');
+      collected.set('token-present result', JSON.stringify(withToken));
 
-    // Guard against a vacuous pass: every channel must have produced something.
-    expect(rejection.length).toBeGreaterThan(0);
-    for (const [channel, value] of collected) {
-      expect(value, `${channel} must be inspected, not empty`).not.toBe('');
-      expect(value, `${channel} must not contain the canary`).not.toContain(CANARY);
+      const invalid = await client.callTool({
+        name: 'get_client_info',
+        arguments: { refresh: 'yes' },
+      });
+      expect(invalid.isError).toBe(true);
+      collected.set('invalid-arguments result', JSON.stringify(invalid));
+
+      // Research Pitfall 7: an unknown tool is a protocol error, so the call rejects.
+      let rejection = '';
+      await expect(
+        client.callTool({ name: 'no_such_tool', arguments: {} }).catch((error: unknown) => {
+          rejection = error instanceof Error ? error.message : String(error);
+          throw error;
+        }),
+      ).rejects.toBeDefined();
+      collected.set('unknown-tool rejection', rejection);
+      collected.set('client stderr', stderrText());
+
+      // (b) Raw session: stdout and stderr bytes exactly as the server wrote them.
+      const raw = await runRawSession({
+        env,
+        messages: [
+          initializeRequest(1),
+          INITIALIZED_NOTIFICATION,
+          toolsListRequest(2),
+          toolsCallRequest(3, 'get_client_info', {}),
+          toolsCallRequest(4, 'get_client_info', { refresh: 'yes' }),
+          toolsCallRequest(5, 'no_such_tool', {}),
+        ],
+        waitForIds: [1, 2, 3, 4, 5],
+      });
+      assertStdoutIsJsonRpc(raw.stdout, 5);
+      collected.set('raw stdout', raw.stdout);
+      collected.set('raw stderr', raw.stderr);
+
+      // Guard against a vacuous pass: every channel must have produced something.
+      expect(rejection.length).toBeGreaterThan(0);
+      for (const [channel, value] of collected) {
+        expect(value, `${channel} must be inspected, not empty`).not.toBe('');
+        expect(value, `${channel} must not contain the canary`).not.toContain(CANARY);
+      }
+    } finally {
+      await fake.close();
     }
   });
 });

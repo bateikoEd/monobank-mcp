@@ -50,9 +50,9 @@ export function textResponse(
   return new Response(body, { status, headers });
 }
 
-export function readFixture(name: string): string {
+export function readFixture(name: string, dir: 'currency' | 'client-info' = 'currency'): string {
   return readFileSync(
-    fileURLToPath(new URL(`../fixtures/currency/${name}`, import.meta.url)),
+    fileURLToPath(new URL(`../fixtures/${dir}/${name}`, import.meta.url)),
     'utf8',
   );
 }

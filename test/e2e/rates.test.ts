@@ -1,5 +1,4 @@
 import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +10,10 @@ import {
   initializeRequest,
   toolsCallRequest,
 } from '../helpers/json-rpc.js';
-import { runRawSession } from '../helpers/spawn.js';
+import { createServerTransport, runRawSession } from '../helpers/spawn.js';
 
 // D-18, D-19: the built artifact against a local fake Monobank server. Every scenario spawns
 // its own process, so cache and cooldown state (later plans) are always fresh.
-const entry = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 const okBody = readFileSync(
   fileURLToPath(new URL('../fixtures/currency/rates-ok.json', import.meta.url)),
   'utf8',
@@ -35,12 +33,7 @@ let fake: FakeMonobank;
 
 async function connectClient(env: Record<string, string>): Promise<Connected> {
   // An explicit env object always, so the developer's own MONOBANK_TOKEN never reaches the child.
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [entry],
-    env,
-    stderr: 'pipe',
-  });
+  const transport = createServerTransport(env);
   let stderr = '';
   transport.stderr?.on('data', (chunk: Buffer) => {
     stderr += chunk.toString('utf8');
