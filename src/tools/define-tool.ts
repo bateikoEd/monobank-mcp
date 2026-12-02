@@ -1,6 +1,6 @@
 import type * as z from 'zod/v4';
 import { toToolError } from '../errors.js';
-import type { RatesSource } from '../monobank/client.js';
+import type { ClientInfoSource, RatesSource } from '../monobank/client.js';
 
 // D-07: the single chokepoint for tool errors. The SDK forwards a thrown message
 // verbatim to the model, so every failure is mapped to static text here.
@@ -15,6 +15,7 @@ export interface ToolDeps {
   token: string | undefined;
   logError: (message: string) => void;
   rates: RatesSource;
+  clientInfo: ClientInfoSource;
 }
 
 export interface ToolDef<S extends z.ZodObject> {

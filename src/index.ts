@@ -33,14 +33,23 @@ if (config.token === undefined) {
   );
 }
 
+// D-03: a custom base URL receives the token, so say so once. URL.host excludes any credentials.
+if (config.apiBaseUrl !== undefined) {
+  logger.warn(
+    `Custom MONOBANK_API_BASE_URL in use (host ${new URL(config.apiBaseUrl).host}): MONOBANK_TOKEN, if set, is sent to that host instead of api.monobank.ua.`,
+  );
+}
+
 // D-16, resolution 3: one client per process, built here so createServer stays side-effect free.
-const rates = new MonobankClient({
+// It serves both rates and client info; the token is used only for the endpoint that needs it.
+const monobank = new MonobankClient({
   fetch: (input, init) => fetch(input, init),
   now: () => Date.now(),
   baseUrl: config.apiBaseUrl ?? DEFAULT_BASE_URL,
   timeoutMs: DEFAULT_TIMEOUT_MS,
   userAgent: `${SERVER_NAME}/${SERVER_VERSION}`,
   logger,
+  token: config.token,
 });
 
 const deps = {
@@ -48,7 +57,8 @@ const deps = {
   logError: (message: string): void => {
     logger.error(message);
   },
-  rates,
+  rates: monobank,
+  clientInfo: monobank,
 };
 
 const handle = serveStdio(() => createServer(deps), {

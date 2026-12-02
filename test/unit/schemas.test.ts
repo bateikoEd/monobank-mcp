@@ -72,6 +72,7 @@ describe('parseRates', () => {
       token: undefined,
       logError: () => undefined,
       rates: client,
+      clientInfo: client,
     });
     const result = await handler({});
     expect(result.isError).toBeUndefined();

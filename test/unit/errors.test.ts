@@ -100,6 +100,7 @@ describe('through the tool handler', () => {
       token: undefined,
       logError: () => undefined,
       rates: client,
+      clientInfo: client,
     });
     return { handler, stub };
   }

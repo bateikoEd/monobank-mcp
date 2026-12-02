@@ -20,6 +20,9 @@ const pkg = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
 ) as { version: string };
 
+// Every PII sentinel in the client-info fixture, plus the managedClients TIN and balance.
+const LEAKS = /sentinel|9876543210|314159265|3141592\.65/i;
+
 interface ConnectOptions {
   env?: Record<string, string>;
   negotiation?: 'legacy' | 'modern';
@@ -218,9 +221,11 @@ describe('canary', () => {
       collected.set('tool list', JSON.stringify(await client.listTools()));
 
       const withToken = await client.callTool({ name: 'get_client_info', arguments: {} });
-      expect(withToken.isError).toBe(true);
-      // Proves the token-present path actually ran.
-      expect(JSON.stringify(withToken.content)).toContain('not implemented yet');
+      expect(withToken.isError).not.toBe(true);
+      // Proves the token-present path actually ran, against the local fake.
+      const withTokenText = JSON.stringify(withToken.content);
+      expect(withTokenText).toContain('ACCOUNTS (4)');
+      expect(withTokenText).toContain('- UAH 14846.17 (minor 1484617)');
       collected.set('token-present result', JSON.stringify(withToken));
 
       const invalid = await client.callTool({
@@ -258,11 +263,19 @@ describe('canary', () => {
       collected.set('raw stdout', raw.stdout);
       collected.set('raw stderr', raw.stderr);
 
+      // The token reached only the fake, once per session, and only on the client-info path.
+      expect(fake.seen).toHaveLength(2);
+      for (const request of fake.seen) {
+        expect(request.url).toBe('/personal/client-info');
+        expect(request.headers['x-token']).toBe(CANARY);
+      }
+
       // Guard against a vacuous pass: every channel must have produced something.
       expect(rejection.length).toBeGreaterThan(0);
       for (const [channel, value] of collected) {
         expect(value, `${channel} must be inspected, not empty`).not.toBe('');
         expect(value, `${channel} must not contain the canary`).not.toContain(CANARY);
+        expect(value, `${channel} must not contain PII`).not.toMatch(LEAKS);
       }
     } finally {
       await fake.close();

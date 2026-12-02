@@ -13,7 +13,11 @@ function loadRates(name: string) {
 
 function handlerFor(source: RatesSource) {
   const logError = vi.fn<(message: string) => void>();
-  return toToolHandler(getCurrencyRates, { token: undefined, logError, rates: source });
+  const clientInfo = {
+    getClientInfo: () =>
+      Promise.reject(new Error('clientInfo must not be called in rates handler tests')),
+  };
+  return toToolHandler(getCurrencyRates, { token: undefined, logError, rates: source, clientInfo });
 }
 
 function stubSource(result: RatesResult): RatesSource {

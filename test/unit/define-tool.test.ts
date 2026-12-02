@@ -25,7 +25,14 @@ function handlerFor(run: () => string | Promise<string>) {
   const rates = {
     getRates: () => Promise.reject(new Error('rates must not be called in define-tool tests')),
   };
-  return { handler: toToolHandler(def, { token: CANARY, logError, rates }), logError };
+  const clientInfo = {
+    getClientInfo: () =>
+      Promise.reject(new Error('clientInfo must not be called in define-tool tests')),
+  };
+  return {
+    handler: toToolHandler(def, { token: CANARY, logError, rates, clientInfo }),
+    logError,
+  };
 }
 
 describe('defineTool catch-all (D-07, Pitfall 6)', () => {
