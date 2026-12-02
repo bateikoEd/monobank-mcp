@@ -21,6 +21,7 @@ export const INSTRUCTIONS = [
   `Documented Monobank limits: client info allows ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds and statements allow ${String(statement.requests)} request per ${String(statement.perSeconds)} seconds.`,
   `Currency rates (get_currency_rates) are public and work without MONOBANK_TOKEN. Monobank refreshes them at most every ${String(currencyRates.refreshSeconds / 60)} minutes, and this server caches them for ${String(ENDPOINTS.currency.ttlSeconds)} seconds, so asking again sooner returns the cached values.`,
   `get_client_info and get_net_worth share one cached client-info request (Monobank documents ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds for it). get_net_worth adds up own funds per currency, converts them to UAH with Monobank's public rates, and never requests a statement.`,
+  `get_statement returns the transactions of one account or jar (its id comes from get_client_info) for at most 31 days and 1 hour per call, in Europe/Kyiv time. Monobank returns at most ${String(statement.maxItems)} transactions per request (stated in its provider API documentation), so when a result says truncated, page with nextOffset first and then pass nextTo as the next call's to, at most ${String(statement.requests)} statement request per ${String(statement.perSeconds)} seconds.`,
   'If a tool returns a rate-limit error with retryAfterSeconds, wait that long or answer from earlier results. Do not retry in a loop.',
 ].join('\n');
 

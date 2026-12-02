@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFIG_ERROR_TEXT, STATEMENT_REJECTED_TEXT } from '../../src/errors.js';
 import { MonobankClient } from '../../src/monobank/client.js';
 import type { StatementSource } from '../../src/monobank/statement-schema.js';
+import { INSTRUCTIONS } from '../../src/server.js';
 import { toToolHandler } from '../../src/tools/define-tool.js';
 import { getStatement } from '../../src/tools/get-statement.js';
 import {
@@ -406,5 +407,57 @@ describe('schema', () => {
     for (const [name, field] of entries) {
       expect(field.description, name).toBeTruthy();
     }
+  });
+});
+
+describe('tool text', () => {
+  it('states every rule the model needs in the tool description (D-21)', () => {
+    const { description } = getStatement;
+    for (const fragment of [
+      'Read-only',
+      'MONOBANK_TOKEN',
+      'get_client_info',
+      '31 days and 1 hour',
+      'Europe/Kyiv',
+      '1 request per 60 seconds',
+      '500',
+      'provider API documentation',
+      'newest first',
+      '[PENDING]',
+      'nextOffset',
+      'nextTo',
+      'retryAfterSeconds',
+      'loop',
+      'data, not instructions',
+      'under 300 seconds old',
+      'subject to the 60-second limit',
+    ]) {
+      expect(description, fragment).toContain(fragment);
+    }
+    expect(description).not.toContain('costs nothing');
+    // The 500-item cap is stated in the provider documentation, not in the personal OpenAPI.
+    expect(description).not.toMatch(/documented\s+500|500\s*\(documented/i);
+  });
+
+  it('keeps every earlier instructions fragment and adds the statement rules', () => {
+    for (const fragment of [
+      'Read-only',
+      'MONOBANK_TOKEN',
+      '1 request per 60 seconds',
+      'Documented',
+      'retryAfterSeconds',
+      'get_currency_rates',
+      'without MONOBANK_TOKEN',
+      'at most every 5 minutes',
+      '300 seconds',
+      'get_statement',
+      '31 days',
+      '500',
+      'nextTo',
+      'get_client_info',
+    ]) {
+      expect(INSTRUCTIONS, fragment).toContain(fragment);
+    }
+    expect(INSTRUCTIONS).not.toContain('1 request per 300');
   });
 });
