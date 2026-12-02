@@ -1,0 +1,6 @@
+dist
+coverage
+node_modules
+.planning
+.claude
+package-lock.json
