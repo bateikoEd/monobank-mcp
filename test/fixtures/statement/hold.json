@@ -1,0 +1,44 @@
+[
+  {
+    "id": "hold-0001",
+    "time": 1794327761,
+    "description": "Hotel booking",
+    "mcc": 7011,
+    "originalMcc": 7011,
+    "hold": true,
+    "amount": -15000,
+    "operationAmount": -15000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 535000
+  },
+  {
+    "id": "hold-0002",
+    "time": 1794253205,
+    "description": "Bakery",
+    "mcc": 5462,
+    "originalMcc": 5462,
+    "hold": false,
+    "amount": -2500,
+    "operationAmount": -2500,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 550000
+  },
+  {
+    "id": "hold-0003",
+    "time": 1794124800,
+    "description": "Transfer from friend",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "hold": false,
+    "amount": 50000,
+    "operationAmount": 50000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 552500
+  }
+]

@@ -119,4 +119,76 @@ describe('TtlCache', () => {
     t = 5000;
     expect(cache.peek('k', 3_600_000)).toBeUndefined();
   });
+
+  describe('bounded', () => {
+    const AGE = 10_000;
+
+    async function fill(cache: TtlCache<string>, keys: readonly string[]): Promise<void> {
+      for (const key of keys) {
+        await cache.getOrLoad(key, 1000, () => Promise.resolve(key));
+      }
+    }
+
+    function present(cache: TtlCache<string>, keys: readonly string[]): boolean[] {
+      return keys.map((key) => cache.peek(key, AGE) !== undefined);
+    }
+
+    it('evicts the oldest stored key first', async () => {
+      const cache = new TtlCache<string>(now, { maxEntries: 3 });
+      const load = vi.fn((): Promise<string> => Promise.resolve('v'));
+      for (const key of ['a', 'b', 'c', 'd']) {
+        await cache.getOrLoad(key, 1000, load);
+      }
+      expect(load).toHaveBeenCalledTimes(4);
+      expect(present(cache, ['a', 'b', 'c', 'd'])).toEqual([false, true, true, true]);
+    });
+
+    it('moves a reloaded key to the newest position', async () => {
+      const cache = new TtlCache<string>(now, { maxEntries: 3 });
+      await fill(cache, ['a', 'b', 'c']);
+      t = 2000;
+      // 'a' is older than the TTL of 1000 ms, so this is a reload and a becomes the newest.
+      await cache.getOrLoad('a', 1000, () => Promise.resolve('a2'));
+      await cache.getOrLoad('d', 1000, () => Promise.resolve('d'));
+      expect(present(cache, ['a', 'b', 'c', 'd'])).toEqual([true, false, true, true]);
+    });
+
+    it('keeps every key when no bound is given', async () => {
+      const cache = new TtlCache<string>(now);
+      const keys = Array.from({ length: 100 }, (_unused, index) => `k${String(index)}`);
+      await fill(cache, keys);
+      expect(present(cache, keys).every(Boolean)).toBe(true);
+    });
+
+    it('never evicts an in-flight load and stores it when it settles', async () => {
+      const cache = new TtlCache<string>(now, { maxEntries: 1 });
+      let release: (value: string) => void = () => undefined;
+      const slow = cache.getOrLoad(
+        'a',
+        1000,
+        () =>
+          new Promise<string>((resolve) => {
+            release = resolve;
+          }),
+      );
+      await fill(cache, ['b']);
+      expect(present(cache, ['b'])).toEqual([true]);
+      release('a');
+      expect(await slow).toEqual({ value: 'a', ageMs: 0 });
+      expect(present(cache, ['a', 'b'])).toEqual([true, false]);
+    });
+
+    it('stores nothing and evicts nothing when a load fails', async () => {
+      const cache = new TtlCache<string>(now, { maxEntries: 1 });
+      await fill(cache, ['a']);
+      await expect(
+        cache.getOrLoad('b', 1000, () => Promise.reject(new Error('boom'))),
+      ).rejects.toThrow('boom');
+      expect(present(cache, ['a', 'b'])).toEqual([true, false]);
+    });
+
+    it.each([0, 1.5, -1, Number.NaN])('rejects maxEntries %s with a RangeError', (maxEntries) => {
+      expect(() => new TtlCache<string>(now, { maxEntries })).toThrow(RangeError);
+    });
+  });
 });

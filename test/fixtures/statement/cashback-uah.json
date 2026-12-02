@@ -1,0 +1,16 @@
+[
+  {
+    "id": "cbu-0001",
+    "time": 1794327761,
+    "description": "Appliance store",
+    "mcc": 5722,
+    "originalMcc": 5722,
+    "hold": false,
+    "amount": -100000,
+    "operationAmount": -100000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 1500,
+    "balance": 900000
+  }
+]

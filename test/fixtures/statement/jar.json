@@ -1,0 +1,30 @@
+[
+  {
+    "id": "jar-0001",
+    "time": 1794301500,
+    "description": "Top up from card",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "hold": false,
+    "amount": 100000,
+    "operationAmount": 100000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 125000
+  },
+  {
+    "id": "jar-0002",
+    "time": 1794124800,
+    "description": "Top up from card",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "hold": false,
+    "amount": 25000,
+    "operationAmount": 25000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 25000
+  }
+]

@@ -46,4 +46,38 @@ export const ENDPOINTS = {
     minIntervalSeconds: 60,
     forbidden: 'auth',
   },
+  // The official OpenAPI (v250818) says statements may be requested "not more often than once per
+  // 60 seconds". The TTL of 300 s and the stale cap of 900 s are this server's own choices (D-09),
+  // not Monobank figures. The bucket is separate from client info (D-08) because a shared one would
+  // block get_statement for 60 s after every get_client_info. Whether Monobank's real window is
+  // shared is unverified (assumption A8); switching is the one-line edit `bucket: 'client-info'`.
+  // `path` is the prefix only: the request path comes from statementPath().
+  statement: {
+    path: '/personal/statement',
+    auth: true,
+    bucket: 'statement',
+    ttlSeconds: 300,
+    staleMaxSeconds: 900,
+    minIntervalSeconds: 60,
+    forbidden: 'auth',
+  },
 } as const satisfies Record<string, Endpoint>;
+
+const STATEMENT_ACCOUNT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+// T-04-04: only a regex-checked id and two safe non-negative integers are interpolated, so a
+// slash, dot segment, query, fragment, space or control character can never reach the URL path and
+// no encoding is needed. The message is constant and never echoes the input. An explicit `to` is
+// always sent (research "Decision: always send an explicit to").
+export function statementPath(account: string, fromSeconds: number, toSeconds: number): string {
+  if (
+    !STATEMENT_ACCOUNT_PATTERN.test(account) ||
+    !Number.isSafeInteger(fromSeconds) ||
+    fromSeconds < 0 ||
+    !Number.isSafeInteger(toSeconds) ||
+    toSeconds < 0
+  ) {
+    throw new RangeError('Invalid statement request parameters.');
+  }
+  return `${ENDPOINTS.statement.path}/${account}/${String(fromSeconds)}/${String(toSeconds)}`;
+}
