@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { DOCUMENTED_LIMITS } from './limits.js';
 import { getClientInfo } from './tools/get-client-info.js';
+import { getCurrencyRates } from './tools/get-currency-rates.js';
 import type { ToolDeps } from './tools/define-tool.js';
 import { registerTool } from './tools/register.js';
 
@@ -25,5 +26,6 @@ export function createServer(deps: ToolDeps): McpServer {
     { instructions: INSTRUCTIONS },
   );
   registerTool(server, getClientInfo, deps);
+  registerTool(server, getCurrencyRates, deps);
   return server;
 }

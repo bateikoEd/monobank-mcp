@@ -21,7 +21,11 @@ function handlerFor(run: () => string | Promise<string>) {
     inputSchema,
     run,
   });
-  return { handler: toToolHandler(def, { token: CANARY, logError }), logError };
+  // These tests never call rates; the stub fails loudly if one ever does.
+  const rates = {
+    getRates: () => Promise.reject(new Error('rates must not be called in define-tool tests')),
+  };
+  return { handler: toToolHandler(def, { token: CANARY, logError, rates }), logError };
 }
 
 describe('defineTool catch-all (D-07, Pitfall 6)', () => {
