@@ -140,6 +140,22 @@ describe('rates over stdio', () => {
     expect(text).not.toContain('<html>');
   });
 
+  it('never echoes a canary token in raw stdout or stderr of a rates session', async () => {
+    const canary = `canary-${randomUUID()}`;
+    const { stdout, stderr } = await runRawSession({
+      env: { MONOBANK_API_BASE_URL: fake.baseUrl, MONOBANK_TOKEN: canary },
+      messages: [
+        initializeRequest(1),
+        INITIALIZED_NOTIFICATION,
+        toolsCallRequest(2, 'get_currency_rates', { pairs: ['ALL'] }),
+      ],
+      waitForIds: [1, 2],
+    });
+    expect(stdout).toContain('"id":2');
+    expect(stdout).not.toContain(canary);
+    expect(stderr).not.toContain(canary);
+  });
+
   it('keeps stdout JSON-RPC only during a rates call', async () => {
     const { stdout } = await runRawSession({
       env: { MONOBANK_API_BASE_URL: fake.baseUrl },
