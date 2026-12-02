@@ -9,9 +9,9 @@
 
 - [x] **FOUND-01**: Server runs over stdio and completes the MCP handshake with Claude Desktop and Claude Code (SDK v2 first, v1 as fallback after a spike)
 - [x] **FOUND-02**: Nothing but JSON-RPC is ever written to stdout; all logs go to stderr
-- [ ] **FOUND-03**: Server starts without `MONOBANK_TOKEN`, warns on stderr, and token-requiring tools return an actionable configuration error
-- [ ] **FOUND-04**: Server exposes `instructions` and per-tool descriptions that state the rate limits and prerequisites to the model
-- [ ] **FOUND-05**: Every tool carries `readOnlyHint` annotations and zod input schemas with described fields
+- [x] **FOUND-03**: Server starts without `MONOBANK_TOKEN`, warns on stderr, and token-requiring tools return an actionable configuration error
+- [x] **FOUND-04**: Server exposes `instructions` and per-tool descriptions that state the rate limits and prerequisites to the model
+- [x] **FOUND-05**: Every tool carries `readOnlyHint` annotations and zod input schemas with described fields
 
 ### Tools
 
@@ -94,9 +94,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | FOUND-01 | Phase 1 | Complete |
 | FOUND-02 | Phase 1 | Complete |
-| FOUND-03 | Phase 1 | Pending |
-| FOUND-04 | Phase 1 | Pending |
-| FOUND-05 | Phase 1 | Pending |
+| FOUND-03 | Phase 1 | Complete |
+| FOUND-04 | Phase 1 | Complete |
+| FOUND-05 | Phase 1 | Complete |
 | SEC-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Complete |
 | TOOL-01 | Phase 2 | Pending |
