@@ -876,29 +876,37 @@ Tests assert each text with `not.toContain` of the hostile marker and the canary
 | A7 | No better-licensed Ukrainian MCC dataset exists (standard web search only) | MCC table | Missed a source; English-only remains acceptable |
 | A8 | Treating `date` > year 2100 as invalid never drops legitimate data | Pitfall 7 | A real entry dropped; very unlikely |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+> Resolved by the orchestrator under `--auto`: the researcher's recommendation is adopted for every item below, and each is repeated as a locked planning decision in the planner prompt. Items 1-6 below carry inline RESOLVED notes.
 
 1. **Stale data while an IP block is active (D-14 vs success criterion 5).**
    - Known: D-14 ends "An IP-block cooldown never serves stale data silently: it labels it." Success criterion 5 says later calls "fail fast with how long to wait".
    - Unclear: whether a stale (within 1 h) value should be returned during cooldown, or the error always.
    - Recommendation: return the labelled stale value (it states the cooldown remaining) when one exists within the 1 h cap, else throw `IpBlockedError`. Both paths state the seconds to wait, and tests must cover both. Planner should confirm; the alternative (always throw) is simpler and also meets criterion 5.
+   - **RESOLVED:** adopt the recommendation (labelled stale value within 1 h, else `IpBlockedError`).
 
 2. **Should a `MalformedResponseError` serve stale data?**
    - Known: D-14 lists 429, 5xx, network only.
    - Recommendation: no (keep D-14 literal); a changed shape is a signal to surface, not hide.
+   - **RESOLVED:** no stale serving for `MalformedResponseError`.
 
 3. **Construct `MonobankClient` in `createServer` (D-16 literal) or in `index.ts`?**
    - Known: measured once-per-session factory calls in both eras; the factory comment says probes are possible.
    - Recommendation: `index.ts` builds it and injects `deps.rates`; `createServer(deps)` stays side-effect free. Same intent as D-16, more robust, and `createServer` tests need no client.
+   - **RESOLVED:** `index.ts` builds the client and injects `deps.rates`.
 
 4. **Support an "all pairs" request?**
    - D-01 defines only the default set and filters. 107 pairs is about 8 to 9 KB of text (roughly 3k tokens).
    - Recommendation (Claude's discretion): treat `pairs: ["ALL"]` (case-insensitive) as the full list; mention it in the field description and in the not-found guidance. Skip if the planner wants the contract minimal.
+   - **RESOLVED:** support `pairs: ["ALL"]` (case-insensitive) and document it in the field description.
 
 5. **Include the ISO range-level fallback for MCC (`Retail outlets (MCC 5815)`) or only `MCC 5815`?**
    - D-06 says `MCC 1234`. Range fallback is more useful for Phase 4 categories; the ranges are already generated. Recommendation: implement the range fallback only if Phase 4 asks; keep Phase 2 to D-06 exactly and keep `MCC_RANGES` exported but unused.
+   - **RESOLVED:** Phase 2 implements D-06 exactly (`MCC 1234` fallback).
 
 6. **Honest `User-Agent` and `Accept` headers.** Verified accepted by the live endpoint. Recommend sending `User-Agent: monobank-mcp/<version>`; version must come from a constant (not `process.env`); `SERVER_VERSION` in `server.ts` already equals `package.json` version and is test-enforced.
+   - **RESOLVED:** send `User-Agent: monobank-mcp/<SERVER_VERSION>`.
 
 ## Environment Availability
 
