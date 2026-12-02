@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Currency Rates End to End
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-12-02T16:43:35.741Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-12-02T16:56:11.982Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 1 complete, transitioned to Phase 2
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 10
-  completed_plans: 7
+  completed_plans: 10
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 2 — Currency Rates End to End
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 5
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 1 complete, transitioned to Phase 2
@@ -64,6 +64,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 01 P05 | n/a | 3 tasks | 7 files |
 | Phase 02 P01 | 8min | 2 tasks | 10 files |
 | Phase 02 P02 | ~15min | 3 tasks | 13 files |
+| Phase 02 P05 | 25min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -85,6 +86,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Currency exponents come from the vendored ISO 4217 table, not Intl.NumberFormat (supersedes the CLAUDE.md Intl row)
 - [Phase 02]: D-05 narrowed: Intl.DisplayNames test allows KNOWN_UNRESOLVED {XAD}; currencyName falls back to the alpha code; Phase 5 re-checks on the Node 22 CI matrix
 - [Phase 02]: 02-02: tracer serves the omitted-pairs default set only; pairs filter in 02-03, 403/429 in 02-04, cache and stale in 02-05
+- [Phase 02]: 02-05: Cooldown state lives in the single MonobankClient; MalformedResponseError never serves stale data; rates cadence worded as a refresh cadence, not a request limit
 
 ### Pending Todos
 
@@ -108,6 +110,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T16:43:35.671Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-12-02T16:56:11.908Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None

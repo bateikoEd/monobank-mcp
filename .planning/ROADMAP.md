@@ -62,7 +62,7 @@ Plans:
   4. User sees a clear static, actionable message for 429, 5xx, non-JSON and malformed upstream responses, with no raw upstream body or stack trace shown
   5. User who hits a 403 IP block gets a local cooldown with no automatic retry, and later calls fail fast with how long to wait
   6. Developer can run unit tests for the HTTP, cache and currency layers using an injected `fetch` and clock, with no network access
-**Plans**: 4/5 plans executed
+**Plans**: 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -76,7 +76,7 @@ Plans:
 - [x] 02-04-PLAN.md — Upstream failure signals: 429 with bounded Retry-After, 403 IP block, body cap, status and hostile-body matrix, no-network test guard
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-05-PLAN.md — TTL cache with in-flight de-dup, local 403 and 429 cooldowns, labelled stale fallback (1 h cap), sourced rates wording in instructions
+- [x] 02-05-PLAN.md — TTL cache with in-flight de-dup, local 403 and 429 cooldowns, labelled stale fallback (1 h cap), sourced rates wording in instructions
 
 ### Phase 3: Client Info and Net Worth
 **Goal**: A user can ask Claude about their accounts and jars and their total net worth in UAH, with exact money values and a limiter that protects the 1-per-60-seconds quota
@@ -137,7 +137,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
-| 2. Currency Rates End to End | 4/5 | In Progress | - |
+| 2. Currency Rates End to End | 5/5 | In Progress | - |
 | 3. Client Info and Net Worth | 0/TBD | Not started | - |
 | 4. Statements | 0/TBD | Not started | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
