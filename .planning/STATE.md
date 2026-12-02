@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Walking Skeleton and Handshake
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-12-02T15:18:27.210Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-02T15:18:57.820Z"
 last_activity: 2026-12-02
 last_activity_desc: Roadmap created (6 phases, 32/32 v1 requirements mapped)
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 1 (Walking Skeleton and Handshake) — READY TO EXECUTE
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 5
 Status: Ready to execute
 Last activity: 2026-12-02 — Roadmap created (6 phases, 32/32 v1 requirements mapped)
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 1 P01 | 15min | 3 tasks | 10 files |
 | Phase 01 P02 | 12min | 3 tasks | 10 files |
+| Phase 1 P03 | ~1h incl. human checkpoint | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,7 @@ Recent decisions affecting current work:
 - [Phase 1]: process.env reads restricted by lint to src/config.ts and src/index.ts; built-in Error throws banned in src/tools
 - [Phase 1]: Phase 1 commits go on branch gsd/phase-1-walking-skeleton-and-handshake because master is protected
 - [Phase 01]: get_client_info stub carries one described optional field (refresh) so the described-schema check is never vacuous
+- [Phase 1]: SDK 2.x confirmed (@modelcontextprotocol/server ^2.4.0, serveStdio) by real-client spike; see SPIKE.md
 
 ### Pending Todos
 
@@ -98,6 +100,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T14:01:17.218Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-12-02T15:18:57.799Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
