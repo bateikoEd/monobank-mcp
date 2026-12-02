@@ -60,6 +60,7 @@ Claude can securely and reliably read a user's Monobank data through well-design
 | Start without token; token tools return actionable error | Avoids Claude Desktop's opaque "Server disconnected"; rates still work | ✓ Good: implemented in Phase 1; Claude Desktop connects without a token (no Server disconnected) and relays the actionable config error (SPIKE.md) |
 | Publish as `@bateikoed/monobank-mcp` (bin `monobank-mcp`) | Unscoped `monobank-mcp` is taken on npm | ✓ Set: package.json carries the name and the `monobank-mcp` bin; it stays `private` until Phase 6 publishes |
 | SDK: try v2 (`@modelcontextprotocol/server`), fall back to v1 | Decided by Phase 1 handshake spike with real clients | ✓ Good: v2 confirmed (`@modelcontextprotocol/server` ^2.4.0, `serveStdio`); Claude Code 2.1.326 and Claude Desktop 7.37095.0 both connect and list the tool, Inspector 2.17.0 passes; 1.x fallback not needed. See `phases/01-walking-skeleton-and-handshake/SPIKE.md` |
+| Currency exponents come from the vendored ISO 4217 table, not Intl.NumberFormat | Intl disagrees with ISO for 16 currencies (research Pitfall 4); CLAUDE.md's Intl row is superseded | ✓ Set: src/data/currencies.ts holds the ISO exponents and describeCurrency returns them (Phase 2, plan 02-01) |
 
 ## Evolution
 

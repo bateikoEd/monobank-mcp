@@ -1,0 +1,26 @@
+[
+  {
+    "currencyCodeA": 840,
+    "currencyCodeB": 980,
+    "date": 1796162473,
+    "rateBuy": 45.04,
+    "rateSell": 45.4401
+  },
+  {
+    "currencyCodeA": 978,
+    "currencyCodeB": 980,
+    "date": 1796206206,
+    "rateBuy": 48.9,
+    "rateSell": 49.4951
+  },
+  {
+    "currencyCodeA": 978,
+    "currencyCodeB": 840,
+    "date": 1796163006,
+    "rateBuy": 1.083,
+    "rateSell": 1.093
+  },
+  { "currencyCodeA": 826, "currencyCodeB": 980, "date": 1796225762, "rateCross": 59.5615 },
+  { "currencyCodeA": 392, "currencyCodeB": 980, "date": 1796225687, "rateCross": 0.2845 },
+  { "currencyCodeA": 975, "currencyCodeB": 980, "date": 1796225700, "rateCross": 25.1 }
+]
