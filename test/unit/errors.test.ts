@@ -12,7 +12,10 @@ import {
   MALFORMED_RESPONSE_TEXT,
   MalformedResponseError,
   RateLimitedError,
+  STATEMENT_REJECTED_TEXT,
   StatementInputError,
+  StatementRejectedError,
+  type StatementInputKind,
   UpstreamError,
   toToolError,
 } from '../../src/errors.js';
@@ -220,5 +223,164 @@ describe('statement input texts', () => {
     const text = toToolError(new StatementInputError('range-too-long'));
     expect(text).toContain('too long');
     expect(text).toContain('2682000 seconds (31 days and 1 hour)');
+  });
+});
+
+const ALL_KINDS: readonly StatementInputKind[] = [
+  'bad-from',
+  'bad-to',
+  'from-in-future',
+  'from-not-before-to',
+  'before-floor',
+  'range-too-long',
+  'account-default',
+  'account-format',
+  'account-unknown',
+  'bad-limit',
+  'bad-offset',
+];
+
+describe('statement input texts, every kind', () => {
+  const text = (kind: StatementInputKind): string =>
+    toToolError(
+      new StatementInputError(kind, { todayKyiv: '2026-12-02', requestedSeconds: 2_682_001 }),
+    );
+
+  it('every kind ends with the nothing-was-sent sentence, stays short and names no HTTP status', () => {
+    for (const kind of ALL_KINDS) {
+      const value = text(kind);
+      expect(value.endsWith('Nothing was sent to Monobank.'), kind).toBe(true);
+      expect(value.length, kind).toBeLessThan(1000);
+      expect(value, kind).not.toContain('HTTP');
+    }
+  });
+
+  it('names the fix for each kind', () => {
+    const expected: Record<StatementInputKind, readonly string[]> = {
+      'bad-from': [
+        'from',
+        'YYYY-MM-DD',
+        'Z',
+        'Unix seconds',
+        'start of that day',
+        'Today in Kyiv is 2026-12-02',
+      ],
+      'bad-to': ['to', 'end of that day', 'Omit', 'Today in Kyiv is 2026-12-02'],
+      'from-in-future': ['future', 'Today in Kyiv is 2026-12-02'],
+      'from-not-before-to': ['earlier than', 'Today in Kyiv is 2026-12-02'],
+      'before-floor': ['2017-01-01', 'Today in Kyiv is 2026-12-02'],
+      'range-too-long': ['2682001 seconds', 'Today in Kyiv is 2026-12-02'],
+      'account-default': ['"0"', 'get_client_info', 'part of'],
+      'account-format': ['get_client_info', '64'],
+      'account-unknown': ['get_client_info'],
+      'bad-limit': ['limit must be a whole number from 1 to 500', 'default is 100'],
+      'bad-offset': ['offset must be a whole number from 0 to 1000', 'nextOffset'],
+    };
+    for (const kind of ALL_KINDS) {
+      for (const fragment of expected[kind]) expect(text(kind), kind).toContain(fragment);
+    }
+  });
+
+  it('keeps the date out of the account, limit and offset kinds and numbers out of account-unknown', () => {
+    for (const kind of [
+      'account-default',
+      'account-format',
+      'account-unknown',
+      'bad-limit',
+      'bad-offset',
+    ] as const) {
+      expect(text(kind), kind).not.toContain('Today in Kyiv');
+    }
+    expect(text('account-unknown')).not.toMatch(/\d/u);
+  });
+
+  it('builds the bad-limit and bad-offset numbers from STATEMENT_INPUT', () => {
+    expect(text('bad-limit')).toContain(
+      `limit must be a whole number from 1 to ${String(STATEMENT_INPUT.maxLimit)}`,
+    );
+    expect(text('bad-limit')).toContain(`default is ${String(STATEMENT_INPUT.defaultLimit)}`);
+    expect(text('bad-offset')).toContain(
+      `offset must be a whole number from 0 to ${String(STATEMENT_INPUT.maxOffset)}`,
+    );
+  });
+
+  it('names the floor from STATEMENT_FLOOR', () => {
+    expect(text('before-floor')).toContain(STATEMENT_FLOOR.kyivDate);
+  });
+
+  it('prints no date when none was given and drops invalid details', () => {
+    expect(toToolError(new StatementInputError('bad-from'))).not.toContain('Today in Kyiv');
+    const canary = 'canary-xyz';
+    const bad = toToolError(new StatementInputError('bad-from', { todayKyiv: canary }));
+    expect(bad).not.toContain(canary);
+    expect(bad).not.toContain('Today in Kyiv');
+    for (const seconds of [1.5, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const err = new StatementInputError('range-too-long', { requestedSeconds: seconds });
+      expect(err.requestedSeconds).toBeUndefined();
+      expect(toToolError(err)).not.toContain(String(seconds));
+    }
+  });
+
+  it('never reads the error message', () => {
+    for (const kind of ALL_KINDS) {
+      const err = new StatementInputError(kind);
+      const canary = `canary-${randomUUID()}`;
+      err.message = canary;
+      expect(toToolError(err)).not.toContain(canary);
+    }
+  });
+});
+
+describe('statement rejected', () => {
+  it('maps StatementRejectedError to its own text, never the generic try-again-later one', () => {
+    const text = toToolError(new StatementRejectedError());
+    expect(text).toBe(STATEMENT_REJECTED_TEXT);
+    for (const fragment of [
+      'HTTP 400',
+      'Do not repeat the same call',
+      'get_client_info',
+      '1 request per 60 seconds',
+    ]) {
+      expect(STATEMENT_REJECTED_TEXT).toContain(fragment);
+    }
+    expect(STATEMENT_REJECTED_TEXT).not.toContain('Try again later');
+  });
+
+  it('is not an UpstreamError, so the stale fallback can never serve it', () => {
+    expect(new StatementRejectedError()).not.toBeInstanceOf(UpstreamError);
+  });
+
+  it('never echoes its message', () => {
+    const err = new StatementRejectedError();
+    const canary = `canary-${randomUUID()}`;
+    err.message = canary;
+    expect(toToolError(err)).not.toContain(canary);
+  });
+
+  it('leaves a plain HTTP 400 UpstreamError on the generic unexpected-response text', () => {
+    const text = toToolError(new UpstreamError('status', 400));
+    expect(text).toContain('unexpected response (HTTP 400)');
+  });
+});
+
+describe('local rate limit text names statements', () => {
+  it('says it covers client info and statements and keeps the contract fragments', () => {
+    const text = toToolError(new RateLimitedError(59, 'local'));
+    for (const fragment of [
+      'nothing was sent',
+      '1 request per 60 seconds',
+      'for client info and for statements',
+      'retryAfterSeconds: 59',
+      'never in a loop',
+    ]) {
+      expect(text).toContain(fragment);
+    }
+    expect(text).not.toContain('HTTP 429');
+  });
+
+  it('leaves the upstream 429 text unchanged', () => {
+    const text = toToolError(new RateLimitedError(42));
+    expect(text).toContain('HTTP 429');
+    expect(text).toContain('retryAfterSeconds: 42');
   });
 });

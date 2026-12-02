@@ -1,4 +1,4 @@
-import { DOCUMENTED_LIMITS } from './limits.js';
+import { DOCUMENTED_LIMITS, STATEMENT_FLOOR, STATEMENT_INPUT } from './limits.js';
 
 // D-06, D-07: one source for every LLM-visible error string. Nothing here ever
 // interpolates an error message, an env value or an upstream body.
@@ -141,6 +141,16 @@ export class StatementInputError extends Error {
   }
 }
 
+// F4: Monobank answered HTTP 400 on the statement endpoint. A separate class that does NOT extend
+// UpstreamError, so the client's stale fallback (which matches UpstreamError) can never serve stale
+// data for a request Monobank will never accept.
+export class StatementRejectedError extends Error {
+  constructor() {
+    super('Monobank rejected the statement request.');
+    this.name = 'StatementRejectedError';
+  }
+}
+
 export const MALFORMED_RESPONSE_TEXT =
   "Monobank returned a response this server could not understand. Details are in the server's stderr log. Try again later.";
 
@@ -148,6 +158,12 @@ export const AUTH_ERROR_TEXT =
   'Monobank rejected the personal token (HTTP 401, or HTTP 403 with an error body). ' +
   "Ask the user to check MONOBANK_TOKEN: it must be a valid personal token from https://api.monobank.ua/ set in this server's configuration, then restart the server. " +
   'Do not retry, and never ask the user to paste the token into the chat.';
+
+export const STATEMENT_REJECTED_TEXT =
+  'Monobank rejected this statement request (HTTP 400): it did not accept the account id or the date range, ' +
+  "for example an id that is not one of this user's accounts or jars, or a range that starts before the account was opened. " +
+  'Do not repeat the same call. Check the id with get_client_info and the dates, then try once with corrected values ' +
+  `(Monobank documents ${String(DOCUMENTED_LIMITS.statement.requests)} request per ${String(DOCUMENTED_LIMITS.statement.perSeconds)} seconds for statements).`;
 
 export const CONFIG_ERROR_TEXT =
   'MONOBANK_TOKEN is not set, so this tool cannot reach Monobank. Ask the user to set it. ' +
@@ -200,13 +216,77 @@ function statementInputText(err: StatementInputError): string {
         sent
       );
     }
-    default:
-      return `Invalid statement input (${err.kind}).${today}${sent}`;
+    case 'bad-from':
+      return (
+        'The from value was not understood. Pass from as a Kyiv date (YYYY-MM-DD), a Kyiv local time (YYYY-MM-DDTHH:mm or YYYY-MM-DDTHH:mm:ss), ' +
+        'an ISO instant with Z or an offset (for example 2026-11-20T09:15:42Z), or Unix seconds. ' +
+        'A date alone means the start of that day in Kyiv.' +
+        today +
+        sent
+      );
+    case 'bad-to':
+      return (
+        'The to value was not understood. Pass to as a Kyiv date (YYYY-MM-DD), a Kyiv local time (YYYY-MM-DDTHH:mm or YYYY-MM-DDTHH:mm:ss), ' +
+        'an ISO instant with Z or an offset (for example 2026-11-20T09:15:42Z), or Unix seconds. ' +
+        'A date alone means the end of that day in Kyiv. Omit to to mean now.' +
+        today +
+        sent
+      );
+    case 'from-in-future':
+      return (
+        'The from value is in the future, and Monobank only has past transactions. Use a past date or time for from.' +
+        today +
+        sent
+      );
+    case 'from-not-before-to':
+      return (
+        'The from value must be earlier than to (a to in the future counts as now). Swap them or pick a wider range.' +
+        today +
+        sent
+      );
+    case 'before-floor':
+      return (
+        `The from value is before ${STATEMENT_FLOOR.kyivDate}, the earliest Kyiv date this server accepts. ` +
+        `Use a from on or after ${STATEMENT_FLOOR.kyivDate}.` +
+        today +
+        sent
+      );
+    case 'account-default':
+      return (
+        'The account value "0" (Monobank\'s default account) is not accepted: for users with several accounts it can silently return only part of their transactions. ' +
+        'Call get_client_info and pass the id of one account or jar.' +
+        sent
+      );
+    case 'account-format':
+      return (
+        'The account value is not a valid id. Pass an id exactly as get_client_info lists it ' +
+        "(letters, digits, '-' and '_', at most 64 characters)." +
+        sent
+      );
+    case 'account-unknown':
+      return (
+        'That account id is not among the accounts and jars in the client info this server already has. ' +
+        'Call get_client_info and use an id from its output.' +
+        sent
+      );
+    case 'bad-limit':
+      return (
+        `limit must be a whole number from 1 to ${String(STATEMENT_INPUT.maxLimit)}; the default is ${String(STATEMENT_INPUT.defaultLimit)}. ` +
+        'It only chooses how many of the already-fetched rows are shown.' +
+        sent
+      );
+    case 'bad-offset':
+      return (
+        `offset must be a whole number from 0 to ${String(STATEMENT_INPUT.maxOffset)}. ` +
+        'Pass the nextOffset value from the previous result, or omit offset for 0.' +
+        sent
+      );
   }
 }
 
 export function toToolError(err: unknown): string {
   if (err instanceof StatementInputError) return statementInputText(err);
+  if (err instanceof StatementRejectedError) return STATEMENT_REJECTED_TEXT;
   if (err instanceof ConfigError) return CONFIG_ERROR_TEXT;
   if (err instanceof NotImplementedError) {
     return `${err.tool} is not implemented yet in this build. Nothing was requested from Monobank.`;
@@ -218,7 +298,7 @@ export function toToolError(err: unknown): string {
     const { requests, perSeconds } = DOCUMENTED_LIMITS.clientInfo;
     return (
       "This server's own rate limiter stopped the call before anything reached Monobank (nothing was sent). " +
-      `Monobank documents ${String(requests)} request per ${String(perSeconds)} seconds for personal data such as client info. ` +
+      `Monobank documents ${String(requests)} request per ${String(perSeconds)} seconds for client info and for statements. ` +
       `retryAfterSeconds: ${String(err.retryAfterSeconds)}. ` +
       'Do not call this tool again before then and never in a loop; tell the user or answer from earlier results.'
     );
