@@ -13,7 +13,7 @@ monobank-mcp goes from an empty repo to a published, read-only MCP server that l
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Walking Skeleton and Handshake** - A stdio MCP server that handshakes with real Claude clients, keeps stdout clean and never leaks the token (completed 2026-12-02)
-- [ ] **Phase 2: Currency Rates End to End** - Claude can read current Monobank rates with no token, through the HTTP, cache and error layers every later tool reuses
+- [x] **Phase 2: Currency Rates End to End** - Claude can read current Monobank rates with no token, through the HTTP, cache and error layers every later tool reuses (completed 2026-12-02)
 - [ ] **Phase 3: Client Info and Net Worth** - Claude can read normalized accounts and jars and report total net worth in UAH, under a fail-fast rate limiter
 - [ ] **Phase 4: Statements** - Claude can read a validated date range of transactions, with pending flags, truncation, a continuation cursor and sanitized text
 - [ ] **Phase 5: Hardening and CI Gate** - The full tool surface is proven against failure fixtures and the Inspector smoke test, and CI gates every push
@@ -62,7 +62,7 @@ Plans:
   4. User sees a clear static, actionable message for 429, 5xx, non-JSON and malformed upstream responses, with no raw upstream body or stack trace shown
   5. User who hits a 403 IP block gets a local cooldown with no automatic retry, and later calls fail fast with how long to wait
   6. Developer can run unit tests for the HTTP, cache and currency layers using an injected `fetch` and clock, with no network access
-**Plans**: 5/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -137,7 +137,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
-| 2. Currency Rates End to End | 5/5 | In Progress | - |
+| 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
 | 3. Client Info and Net Worth | 0/TBD | Not started | - |
 | 4. Statements | 0/TBD | Not started | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |

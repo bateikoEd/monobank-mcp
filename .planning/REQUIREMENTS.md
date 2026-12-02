@@ -15,7 +15,7 @@
 
 ### Tools
 
-- [ ] **TOOL-01**: User can fetch current currency rates, filtered by currency pair, without a token
+- [x] **TOOL-01**: User can fetch current currency rates, filtered by currency pair, without a token
 - [ ] **TOOL-02**: User can fetch client info with normalized accounts and jars (balances in major units, currency codes, masked sensitive fields)
 - [ ] **TOOL-03**: User can fetch a statement for an account or jar over a validated date range (Kyiv-time ISO dates, max 31 days + 1 hour)
 - [ ] **TOOL-04**: Statement results mark pending (`hold`) transactions and include a `truncated`/`hasMore` flag
@@ -33,7 +33,7 @@
 - [ ] **RELI-01**: A local rate limiter fails fast with `retryAfterSeconds` instead of sleeping, for client-info and statement
 - [x] **RELI-02**: Responses are cached in memory with a TTL and in-flight de-duplication
 - [x] **RELI-03**: A 403 (IP block) triggers a local cooldown and is never retried automatically
-- [ ] **RELI-04**: Upstream error bodies are parsed text-first and mapped to static error messages by status code
+- [x] **RELI-04**: Upstream error bodies are parsed text-first and mapped to static error messages by status code
 - [ ] **RELI-05**: A statement response of exactly 500 items returns a continuation cursor (`nextTo`) with de-duplication by transaction id
 
 ### Security
@@ -99,11 +99,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FOUND-05 | Phase 1 | Complete |
 | SEC-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Complete |
-| TOOL-01 | Phase 2 | Pending |
+| TOOL-01 | Phase 2 | Complete |
 | NORM-02 | Phase 2 | Complete |
 | RELI-02 | Phase 2 | Complete |
 | RELI-03 | Phase 2 | Complete |
-| RELI-04 | Phase 2 | Pending |
+| RELI-04 | Phase 2 | Complete |
 | TEST-01 | Phase 2 | Complete |
 | TOOL-02 | Phase 3 | Pending |
 | TOOL-05 | Phase 3 | Pending |

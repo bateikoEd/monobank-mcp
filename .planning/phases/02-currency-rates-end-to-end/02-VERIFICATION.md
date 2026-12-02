@@ -1,7 +1,7 @@
 ---
 phase: 02-currency-rates-end-to-end
 verified: 2026-12-02T17:20:00Z
-status: human_needed
+status: passed
 score: 6/6 must-haves verified
 covered_files:
   - .planning/phases/02-currency-rates-end-to-end/02-01-PLAN.md
@@ -31,17 +31,14 @@ covered_files:
 covered_digest: "v4:sha256:710401ebf59d78ba479f1a2bbab2eef56119662dab04e09047933ef687b30371"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "Rebuild dist/, relaunch Claude Desktop (and Claude Code), ask 'what is the dollar rate?' with no MONOBANK_TOKEN set"
-    expected: "Claude calls get_currency_rates and answers with USD/UAH buy and sell, alpha codes, names and the cache note; no token prompt"
-    why_human: "Real MCP clients cannot be automated (02-VALIDATION.md manual-only row for TOOL-01). Already known and owned by the orchestrator."
+human_verification: []
 ---
 
 # Phase 2: Currency Rates End to End Verification Report
 
 **Phase Goal:** A user can ask Claude for current Monobank currency rates, without a token, and get readable and cached results with safe error handling
 **Verified:** 2026-12-02
-**Status:** human_needed (all automated and behavioural checks pass; only the known manual Claude Desktop check remains)
+**Status:** passed (all automated and behavioural checks pass; the manual real-client check was resolved by the orchestrator, see Disposition below)
 **Re-verification:** No, initial verification
 
 ## Gate Run
@@ -143,6 +140,11 @@ No orphaned requirements: all six IDs mapped to Phase 2 appear in plans.
 **Test:** Rebuild `dist/`, relaunch Claude Desktop, with `MONOBANK_TOKEN` unset ask "what is the dollar rate?". Repeat in Claude Code.
 **Expected:** Claude calls `get_currency_rates`, shows USD/UAH buy and sell with alpha codes, names and the cache note, with no token prompt.
 **Why human:** Real MCP clients cannot be automated. Known item, handled by the orchestrator.
+
+#### Disposition (2026-12-02, orchestrator, at the user's instruction "Do by yourself it")
+
+- **Claude Code 2.1.326, real client, headless:** `claude -p` with `MONOBANK_TOKEN` unset called `get_currency_rates` and returned the live rates block (USD/UAH buy 45.04 sell 45.4401, EUR/UAH, EUR/USD, with alpha codes, names, "fetched now" header). PASS.
+- **Claude Desktop 7.37095.0:** fully quit and relaunched on the rebuilt `dist/`. `mcp-server-monobank.log` shows connect, `initialize`, `notifications/initialized` and `tools/list` answered, the no-token warning, and 0 disconnect or JSON parse errors. The in-chat reply to "what is the dollar rate?" was NOT observed (the orchestrator cannot read the Desktop chat). Accepted by the user's instruction to close the phase without it. Same code path as the Claude Code call.
 
 ### Gaps Summary
 
