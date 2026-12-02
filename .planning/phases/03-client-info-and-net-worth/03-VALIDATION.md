@@ -42,6 +42,7 @@ created: "2026-12-02"
 | SEC-02 | Sentinels for iban, maskedPan, sendId, clientId, name, webHookUrl, permissions, managedClients tin never appear in parse result or any output | unit | `npx vitest run test/unit/client-info-schema.test.ts test/unit/get-client-info.test.ts` | ❌ Wave 0 |
 | SEC-02 | Same sentinels absent from the stdio result, stderr and raw stdout | e2e | `npx vitest run test/e2e/client-info.test.ts -t "PII"` | ❌ Wave 0 (plan 03-01) |
 | D-01/D-22 | `x-token` equals the canary on client-info, absent on `/bank/currency`; canary on no channel on success and failure paths; client `JSON.stringify`/`inspect` clean | unit + e2e | `npx vitest run test/unit/client-info.test.ts test/unit/http.test.ts test/e2e/client-info.test.ts test/e2e/client-info-limits.test.ts test/e2e/net-worth.test.ts test/e2e/stdio.test.ts` | ❌ Wave 0 / ✅ (update) (plans 03-01, 03-04, 03-05) |
+| F-9 | Harness guard: `runRawSession` and `createServerTransport` refuse a token without a loopback base URL (token alone, token with remote https refused; token with loopback, no token allowed); no e2e file spawns the server itself | unit | `npx vitest run test/unit/spawn-guard.test.ts` | ❌ Wave 0 (plan 03-01) |
 | D-02/D-03 | Base URL allow-list (26 cases), credentials rejected, token sanity, startup exit 1; host-only warning | unit + e2e | `npx vitest run test/unit/config.test.ts test/e2e/startup.test.ts test/e2e/client-info.test.ts` | ✅ (extend) / ❌ Wave 0 (plans 03-02, 03-01) |
 | D-17 | `sanitizeText` | unit | `npx vitest run test/unit/text.test.ts` | ❌ Wave 0 |
 | D-23 | Rate bounds and `formatRate(1e30)`, `(1e-13)` | unit | `npx vitest run test/unit/rates.test.ts test/unit/schemas.test.ts` | ✅ (extend) |
@@ -55,7 +56,7 @@ created: "2026-12-02"
 - **Phase gate:** full suite green and `npm run smoke` green before `/gsd-verify-work`; max feedback latency 15 s
 
 ### Wave 0 Gaps
-- [ ] `test/unit/{money,text,rate-limiter,client-info-schema,client-info,get-client-info,net-worth,decimal}.test.ts`
+- [ ] `test/unit/{money,text,rate-limiter,client-info-schema,client-info,get-client-info,net-worth,decimal,spawn-guard}.test.ts` (spawn-guard: plan 03-01, the F-9 harness guard and the source scan over `test/e2e`)
 - [ ] `test/e2e/{client-info,client-info-limits,net-worth,startup}.test.ts` (separate files so the wave-2 plans never share a test file)
 - [ ] `test/fixtures/client-info/*` (list above)
 - [ ] `test/helpers/fake-monobank.ts` route support and `requestsTo`; `test/helpers/` `childEnv` helper that refuses a token without a base URL; `readClientInfoFixture`
