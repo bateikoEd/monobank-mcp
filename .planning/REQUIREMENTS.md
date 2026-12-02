@@ -24,7 +24,7 @@
 ### Normalization
 
 - [ ] **NORM-01**: Amounts use integer minor-unit math and are returned as decimal strings plus minor units, never floats
-- [ ] **NORM-02**: Currency codes map from ISO 4217 numeric to alpha codes and names, and MCC codes map to descriptions, with non-throwing fallbacks
+- [x] **NORM-02**: Currency codes map from ISO 4217 numeric to alpha codes and names, and MCC codes map to descriptions, with non-throwing fallbacks
 - [ ] **NORM-03**: Timestamps are converted from Unix seconds to ISO times and day boundaries use Europe/Kyiv
 - [ ] **NORM-04**: Aggregates are computed per currency only, never mixed across currencies
 
@@ -44,7 +44,7 @@
 
 ### Testing
 
-- [ ] **TEST-01**: Unit tests cover the domain and client layers using injected `fetch` and clock
+- [x] **TEST-01**: Unit tests cover the domain and client layers using injected `fetch` and clock
 - [x] **TEST-02**: An end-to-end test spawns the built server over stdio and checks stdout is clean JSON-RPC
 - [ ] **TEST-03**: Fixtures cover normal, 500-item, foreign-currency, hold, jar, credit-card, hostile-text, 429, 403 and malformed responses
 - [ ] **TEST-04**: A MCP Inspector CLI smoke test runs in CI without a token
@@ -100,11 +100,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEC-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Complete |
 | TOOL-01 | Phase 2 | Pending |
-| NORM-02 | Phase 2 | Pending |
+| NORM-02 | Phase 2 | Complete |
 | RELI-02 | Phase 2 | Pending |
 | RELI-03 | Phase 2 | Pending |
 | RELI-04 | Phase 2 | Pending |
-| TEST-01 | Phase 2 | Pending |
+| TEST-01 | Phase 2 | Complete |
 | TOOL-02 | Phase 3 | Pending |
 | TOOL-05 | Phase 3 | Pending |
 | NORM-01 | Phase 3 | Pending |

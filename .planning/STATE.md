@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Currency Rates End to End
-current_plan: Not started
-status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-12-02T15:34:54.267Z"
+current_plan: 2
+status: executing
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-12-02T16:38:49.753Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 1 complete, transitioned to Phase 2
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 10
+  completed_plans: 6
   percent: 17
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 2 — Currency Rates End to End
-Current Plan: Not started
+Current Plan: 2
 Total Plans in Phase: 5
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-02 — Phase 1 complete, transitioned to Phase 2
 
 Progress: [██░░░░░░░░] 17%
@@ -62,6 +62,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 1 P03 | ~1h incl. human checkpoint | 3 tasks | 3 files |
 | Phase 1 P04 | ~10min | 3 tasks | 8 files |
 | Phase 01 P05 | n/a | 3 tasks | 7 files |
+| Phase 02 P01 | 8min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,8 @@ Recent decisions affecting current work:
 - [Phase 01]: get_client_info stub carries one described optional field (refresh) so the described-schema check is never vacuous
 - [Phase 1]: SDK 2.x confirmed (@modelcontextprotocol/server ^2.4.0, serveStdio) by real-client spike; see SPIKE.md
 - [Phase 1]: X-Token redaction is applied before exact-match token replacement; Config masks the token via non-enumerable toJSON and inspect hooks; EnvValidationError names variables only
+- [Phase 02]: Currency exponents come from the vendored ISO 4217 table, not Intl.NumberFormat (supersedes the CLAUDE.md Intl row)
+- [Phase 02]: D-05 narrowed: Intl.DisplayNames test allows KNOWN_UNRESOLVED {XAD}; currencyName falls back to the alpha code; Phase 5 re-checks on the Node 22 CI matrix
 
 ### Pending Todos
 
@@ -103,6 +106,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T15:34:54.237Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-currency-rates-end-to-end/02-CONTEXT.md
+Last session: 2026-12-02T16:38:49.724Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

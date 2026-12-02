@@ -62,11 +62,11 @@ Plans:
   4. User sees a clear static, actionable message for 429, 5xx, non-JSON and malformed upstream responses, with no raw upstream body or stack trace shown
   5. User who hits a 403 IP block gets a local cooldown with no automatic retry, and later calls fail fast with how long to wait
   6. Developer can run unit tests for the HTTP, cache and currency layers using an injected `fetch` and clock, with no network access
-**Plans**: 5 plans
+**Plans**: 1/5 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md — ISO 4217 and MCC lookup tables: committed generators from SIX and python-iso18245, non-throwing describeCurrency and describeMcc, licence note for review
+- [x] 02-01-PLAN.md — ISO 4217 and MCC lookup tables: committed generators from SIX and python-iso18245, non-throwing describeCurrency and describeMcc, licence note for review
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-02-PLAN.md — Tracer: get_currency_rates default pairs end to end with no token (endpoints, schema, text-first HTTP, client built in index.ts, formatter, e2e on a fake upstream); API coverage decided
@@ -137,7 +137,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
-| 2. Currency Rates End to End | 0/5 | Planned | - |
+| 2. Currency Rates End to End | 1/5 | In Progress | - |
 | 3. Client Info and Net Worth | 0/TBD | Not started | - |
 | 4. Statements | 0/TBD | Not started | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
