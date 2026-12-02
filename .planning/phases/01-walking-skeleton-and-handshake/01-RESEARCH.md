@@ -630,17 +630,20 @@ Differences that the SDK seam must absorb: v1 `inputSchema` takes a raw shape (n
 | A6 | A single `checkpoint:human-verify` before `npm install` satisfies the SUS-package protocol for all eight flagged dev packages | Package Legitimacy Audit | Planner may prefer separate gates; process only |
 | A7 | Claude Desktop 7.37095.0 opens with a 2025-era `initialize` (not verified; irrelevant to correctness because both eras are served) | Real-Client Evidence | None for correctness; only affects what SPIKE.md records |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Should the stub carry a described input field so FOUND-05's "described fields" check is non-vacuous?**
    - What we know: SDK accepts `z.object({})`; Phase 3's real `get_client_info` argument list is not decided.
    - What's unclear: whether Phase 3 wants a `refresh`-style flag.
-   - Recommendation: give the stub one optional described field (e.g. `refresh`, "Reserved, ignored until implemented") and make the e2e assertion iterate every property of every tool. If Phase 3 drops it, the tool-list assertion still holds for later tools. Planner's call; low cost either way.
+   - Recommendation: give the stub one optional described field (e.g. `refresh`, "Reserved, ignored until implemented") and make the e2e assertion iterate every property of every tool. If Phase 3 drops it, the tool-list assertion still holds for later tools. 
+   - **RESOLVED:** plan 01-02 Task 1 adds one optional described `refresh` field to the stub; its e2e test iterates every property.
 
 2. **How is the SDK version printed in `serverInfo.version` kept honest?**
    - Recommendation: hard-code `'0.0.0'` in Phase 1 with a `// TODO(phase 6)` and a unit test comparing it to `package.json` once release-please lands, or import `package.json` with `with { type: 'json' }` now. Discretionary.
+   - **RESOLVED:** plan 01-02 Task 1 hard-codes `SERVER_VERSION` and its e2e test checks it equals `package.json` version.
 
 3. **Exact Inspector exit code for "server process exited mid-handshake".** STACK.md says 4; only exit 1 (missing script) and 5 (tool error) were observed. Not needed in Phase 1 (smoke is Phase 5); re-verify then.
+   - **RESOLVED (deferred):** Phase 5 owns the Inspector smoke and re-verifies this exit code.
 
 ## Environment Availability
 
