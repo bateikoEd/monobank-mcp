@@ -35,10 +35,19 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 5 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Scaffold (gitignore, ESM package, two tsconfigs, ESLint/Prettier/vitest) behind a blocking-human package-legitimacy gate
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Tracer in two halves (SDK-free foundation, then server path): dist/index.js handshakes and lists get_client_info; e2e in both protocol eras
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — Real-client spike: Inspector and Claude Code automated, human Claude Code session and Claude Desktop checks; SPIKE.md result lines and verdict, Key Decisions, SDK 1.x fallback on failure
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md — Token-safety hardening (TDD): X-Token redaction, token normalization and Config masking, fatal handlers, stdin-end shutdown
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 01-05-PLAN.md — Proof suite: raw stdout JSON-RPC with negative control, stdin close, no-token path, canary across all channels; human Claude Desktop re-check on the final build
 
 ### Phase 2: Currency Rates End to End
