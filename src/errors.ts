@@ -67,8 +67,9 @@ export class RateLimitedError extends Error {
   }
 }
 
-// D-12: Monobank answered 403 on the public endpoint, which signals an IP block. The seconds are
-// the locally configured cooldown, not a claim about how long Monobank's block lasts.
+// D-12, F-4: Monobank answered 403 with something other than a JSON error object, which most likely
+// signals an IP block (not certain: the live bodies are unverified). The seconds are the locally
+// configured cooldown, not a claim about how long Monobank's block lasts.
 export class IpBlockedError extends Error {
   readonly retryAfterSeconds: number;
 
@@ -76,6 +77,15 @@ export class IpBlockedError extends Error {
     super('Monobank IP block.');
     this.name = 'IpBlockedError';
     this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+// D-21, F-10: Monobank rejected the personal token (HTTP 401, or HTTP 403 with a JSON object body).
+// The message is constant: nothing from the response or the token ever goes into it.
+export class AuthError extends Error {
+  constructor() {
+    super('Monobank rejected the token.');
+    this.name = 'AuthError';
   }
 }
 
@@ -88,6 +98,11 @@ export class MalformedResponseError extends Error {
 
 export const MALFORMED_RESPONSE_TEXT =
   "Monobank returned a response this server could not understand. Details are in the server's stderr log. Try again later.";
+
+export const AUTH_ERROR_TEXT =
+  'Monobank rejected the personal token (HTTP 401, or HTTP 403 with an error body). ' +
+  "Ask the user to check MONOBANK_TOKEN: it must be a valid personal token from https://api.monobank.ua/ set in this server's configuration, then restart the server. " +
+  'Do not retry, and never ask the user to paste the token into the chat.';
 
 export const CONFIG_ERROR_TEXT =
   'MONOBANK_TOKEN is not set, so this tool cannot reach Monobank. Ask the user to set it. ' +
@@ -105,6 +120,7 @@ export function toToolError(err: unknown): string {
     return `${err.tool} is not implemented yet in this build. Nothing was requested from Monobank.`;
   }
   if (err instanceof MalformedResponseError) return MALFORMED_RESPONSE_TEXT;
+  if (err instanceof AuthError) return AUTH_ERROR_TEXT;
   if (err instanceof RateLimitedError && err.origin === 'local') {
     // F-5, D-25: only numbers our own code computed are interpolated.
     const { requests, perSeconds } = DOCUMENTED_LIMITS.clientInfo;
@@ -125,8 +141,9 @@ export function toToolError(err: unknown): string {
   if (err instanceof IpBlockedError) {
     const seconds = String(err.retryAfterSeconds);
     return (
-      "Monobank has blocked requests from this machine's IP address (HTTP 403). " +
+      "Monobank answered HTTP 403, which usually means it is blocking requests from this machine's IP address. " +
       `This server will not call Monobank again for ${seconds} seconds (retryAfterSeconds: ${seconds}). ` +
+      'If MONOBANK_TOKEN was just changed, restarting the server clears this local pause. ' +
       'Do not retry; tell the user.'
     );
   }

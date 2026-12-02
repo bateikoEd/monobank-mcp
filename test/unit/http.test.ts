@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AuthError,
+  ConfigError,
   IpBlockedError,
   MalformedResponseError,
   RateLimitedError,
@@ -159,6 +161,95 @@ describe('403', () => {
       expect(stub.calls).toHaveLength(1);
     },
   );
+});
+
+describe('personal endpoint', () => {
+  const TOKEN = 'canary-token-for-http-tests';
+
+  it('maps a 403 with a JSON object body to an AuthError', async () => {
+    const stub = createFetchStub([
+      textResponse(readFixture('forbidden-json.json', 'client-info'), 403),
+    ]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo, TOKEN));
+    expect(err).toBeInstanceOf(AuthError);
+    expect((err as Error).message).not.toContain('FORBIDDEN-BODY-MARKER');
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['an array', '[]'],
+    ['a string', '"x"'],
+    ['null', 'null'],
+    ['the HTML page', readFixture('forbidden.html')],
+    ['the plain-text page', readFixture('forbidden-plain.txt')],
+    ['an empty body', ''],
+  ])('maps a 403 with %s to an IpBlockedError', async (_name, body) => {
+    const stub = createFetchStub([textResponse(body, 403)]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo, TOKEN));
+    expect(err).toBeInstanceOf(IpBlockedError);
+    expect((err as IpBlockedError).retryAfterSeconds).toBe(86_400);
+  });
+
+  it('maps a 403 with a JSON object longer than the body cap to an IpBlockedError', async () => {
+    const big = `{"errorDescription":"${'a'.repeat(MAX_BODY_BYTES)}"}`;
+    const stub = createFetchStub([textResponse(big, 403)]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo, TOKEN));
+    expect(err).toBeInstanceOf(IpBlockedError);
+  });
+
+  it('maps a 401 to an AuthError', async () => {
+    const stub = createFetchStub([textResponse(MARKER, 401)]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo, TOKEN));
+    expect(err).toBeInstanceOf(AuthError);
+    expect((err as Error).message).not.toContain(MARKER);
+  });
+
+  it('keeps a 401 on the public endpoint an UpstreamError of kind status', async () => {
+    const stub = createFetchStub([textResponse(MARKER, 401)]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.currency));
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect((err as UpstreamError).kind).toBe('status');
+    expect((err as UpstreamError).status).toBe(401);
+  });
+
+  it('keeps a 403 with a JSON object body on the public endpoint an IpBlockedError', async () => {
+    const stub = createFetchStub([
+      textResponse(readFixture('forbidden-json.json', 'client-info'), 403),
+    ]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.currency));
+    expect(err).toBeInstanceOf(IpBlockedError);
+  });
+
+  it('adds no X-Token header on the public endpoint, whatever token is passed', async () => {
+    const stub = createFetchStub([jsonResponse([])]);
+    await getJson(depsFor(stub.fetch), ENDPOINTS.currency, TOKEN);
+    const headers = new Headers(stub.calls[0]?.init?.headers);
+    expect(headers.has('x-token')).toBe(false);
+  });
+
+  it('sends X-Token on the personal endpoint', async () => {
+    const stub = createFetchStub([jsonResponse({})]);
+    await getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo, TOKEN);
+    const headers = new Headers(stub.calls[0]?.init?.headers);
+    expect(headers.get('x-token')).toBe(TOKEN);
+  });
+
+  it('rejects with a ConfigError after zero fetches when there is no token', async () => {
+    const stub = createFetchStub([jsonResponse({})]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo));
+    expect(err).toBeInstanceOf(ConfigError);
+    expect(stub.calls).toHaveLength(0);
+  });
+
+  it('maps a 429 with the 429 fixture to a RateLimitedError without the body', async () => {
+    const stub = createFetchStub([
+      textResponse(readFixture('error-429.json', 'client-info'), 429, { 'retry-after': '42' }),
+    ]);
+    const err = await failureOf(getJson(depsFor(stub.fetch), ENDPOINTS.clientInfo, TOKEN));
+    expect(err).toBeInstanceOf(RateLimitedError);
+    expect((err as RateLimitedError).retryAfterSeconds).toBe(42);
+    expect((err as Error).message).not.toContain('TOO-MANY-BODY-MARKER');
+  });
 });
 
 describe('body cap', () => {

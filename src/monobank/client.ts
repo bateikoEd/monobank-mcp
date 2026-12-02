@@ -1,4 +1,4 @@
-import { IpBlockedError, RateLimitedError, UpstreamError } from '../errors.js';
+import { AuthError, IpBlockedError, RateLimitedError, UpstreamError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { TtlCache } from './cache.js';
 import { parseClientInfo, type ClientInfo } from './client-info-schema.js';
@@ -83,6 +83,9 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
   // this process, and nothing retries by itself (RELI-03).
   #blockedUntil = 0;
   #rateLimitedUntil = 0;
+  // F-10: when Monobank last rejected the token, as epoch milliseconds. A rejected token is reported
+  // again for one interval without a request, instead of a misleading "rate limited".
+  #authRejectedAt: number | undefined;
 
   constructor(options: MonobankClientOptions) {
     this.#http = {
@@ -100,12 +103,48 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
   }
 
   async getClientInfo(): Promise<ClientInfoResult> {
-    const hit = await this.#infoCache.getOrLoad(
-      'client-info',
-      ENDPOINTS.clientInfo.ttlSeconds * 1000,
-      () => this.#loadClientInfo(),
-    );
-    return { info: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
+    const endpoint = ENDPOINTS.clientInfo;
+    try {
+      const hit = await this.#infoCache.getOrLoad('client-info', endpoint.ttlSeconds * 1000, () =>
+        this.#loadClientInfo(),
+      );
+      return { info: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
+    } catch (err) {
+      // D-19 extended by F-3: a labelled stale value only for a rate limit (local or upstream), an IP
+      // block, a 5xx and a network failure, and only within the stale cap. A malformed response, a
+      // rejected token and a missing token never fall back. Every joiner of a failed in-flight load
+      // lands here and gets the same answer.
+      if (
+        err instanceof RateLimitedError ||
+        err instanceof IpBlockedError ||
+        err instanceof UpstreamError
+      ) {
+        const old = this.#infoCache.peek('client-info', endpoint.staleMaxSeconds * 1000);
+        if (old !== undefined) {
+          const reason: ClientInfoStaleReason =
+            err instanceof RateLimitedError
+              ? err.origin === 'local'
+                ? 'limited-locally'
+                : 'rate-limited'
+              : err instanceof IpBlockedError
+                ? 'ip-blocked'
+                : 'unavailable';
+          const ageSeconds = Math.floor(old.ageMs / 1000);
+          this.#logger.info(
+            `serving stale client info (reason ${reason}, age ${String(ageSeconds)} s)`,
+          );
+          // Never written back to the cache: the next call after the window fetches afresh.
+          return {
+            info: old.value,
+            ageSeconds,
+            stale: true,
+            reason,
+            retryAfterSeconds: err instanceof UpstreamError ? undefined : err.retryAfterSeconds,
+          };
+        }
+      }
+      throw err;
+    }
   }
 
   async getRates(): Promise<RatesResult> {
@@ -184,13 +223,48 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
   }
 
   async #loadClientInfo(): Promise<ClientInfo> {
-    // D-18, D-20: the limiter stamps the attempt before the request, inside the loader, so a fresh
-    // cache hit never consults it and a failing upstream is asked at most once per interval.
-    this.#limiter.acquire(
-      ENDPOINTS.clientInfo.bucket,
-      ENDPOINTS.clientInfo.minIntervalSeconds * 1000,
-    );
-    const body = await getJson(this.#http, ENDPOINTS.clientInfo, this.#token);
+    // The checks sit inside the loader, so a fresh cache hit is still served first. Order matters.
+    const endpoint = ENDPOINTS.clientInfo;
+    const intervalMs = endpoint.minIntervalSeconds * 1000;
+    const start = this.#now();
+    // F-10: a recently rejected token is reported again, with no request.
+    if (
+      this.#authRejectedAt !== undefined &&
+      start >= this.#authRejectedAt &&
+      start - this.#authRejectedAt < intervalMs
+    ) {
+      throw new AuthError();
+    }
+    // F-4: an IP block is per IP, so the pause is shared with get_currency_rates.
+    if (start < this.#blockedUntil) {
+      throw new IpBlockedError(Math.ceil((this.#blockedUntil - start) / 1000));
+    }
+    // D-18, D-20: the limiter stamps the attempt before the request, so a failing upstream is asked
+    // at most once per interval. It throws a local RateLimitedError while the window is open.
+    this.#limiter.acquire(endpoint.bucket, intervalMs);
+    let body: unknown;
+    try {
+      body = await getJson(this.#http, endpoint, this.#token);
+    } catch (err) {
+      // Warn lines carry numbers and a reason word only, never a body or the token (T-03-07).
+      if (err instanceof RateLimitedError) {
+        this.#limiter.cooldown(endpoint.bucket, err.retryAfterSeconds * 1000);
+        this.#logger.warn(
+          `Monobank answered 429 on client info; no client-info request for ${String(err.retryAfterSeconds)} s`,
+        );
+      } else if (err instanceof IpBlockedError) {
+        this.#blockedUntil = this.#now() + IP_BLOCK_COOLDOWN_SECONDS * 1000;
+        this.#logger.warn(
+          `Monobank answered 403 on client info; no requests for ${String(IP_BLOCK_COOLDOWN_SECONDS)} s`,
+        );
+      } else if (err instanceof AuthError) {
+        this.#authRejectedAt = this.#now();
+        this.#logger.warn(
+          `Monobank rejected the token on client info; no client-info request for ${String(endpoint.minIntervalSeconds)} s`,
+        );
+      }
+      throw err;
+    }
     const info = parseClientInfo(body);
     // Counts only: ids, balances, titles and bodies never reach the log.
     if (info.dropped > 0) {

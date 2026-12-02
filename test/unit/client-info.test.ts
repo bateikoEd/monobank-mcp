@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RateLimitedError, UpstreamError } from '../../src/errors.js';
+import {
+  AuthError,
+  IpBlockedError,
+  RateLimitedError,
+  UpstreamError,
+  toToolError,
+} from '../../src/errors.js';
 import { MonobankClient } from '../../src/monobank/client.js';
 import {
   createFetchStub,
@@ -120,5 +126,126 @@ describe('headers', () => {
     const rates = stub.calls[1];
     expect(rates?.url).toBe('http://monobank.test/bank/currency');
     expect(Object.keys(headersOf(rates)).map((k) => k.toLowerCase())).not.toContain('x-token');
+  });
+});
+
+function forbiddenJson(): Response {
+  return textResponse(readFixture('forbidden-json.json', 'client-info'), 403);
+}
+
+function forbiddenHtml(): Response {
+  return textResponse(readFixture('forbidden.html'), 403);
+}
+
+function tooMany(retryAfter?: string): Response {
+  return textResponse(
+    readFixture('error-429.json', 'client-info'),
+    429,
+    retryAfter === undefined ? {} : { 'retry-after': retryAfter },
+  );
+}
+
+async function failureOf(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (err) {
+    return err;
+  }
+  throw new Error('expected the call to reject');
+}
+
+describe('auth', () => {
+  it.each([
+    ['a 403 with a JSON body', forbiddenJson],
+    ['a 401', () => textResponse('nope', 401)],
+  ])('treats %s as a sticky rejected token for 60 s', async (_name, reply) => {
+    const { client, stub, warn } = setup([reply(), ok()]);
+    await expect(client.getClientInfo()).rejects.toBeInstanceOf(AuthError);
+    expect(stub.calls).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    advance(1);
+    await expect(client.getClientInfo()).rejects.toBeInstanceOf(AuthError);
+    expect(stub.calls).toHaveLength(1);
+
+    advance(59);
+    await expect(client.getClientInfo()).resolves.toMatchObject({ stale: false });
+    expect(stub.calls).toHaveLength(2);
+  });
+});
+
+describe('ip block', () => {
+  it('pauses client info and rates together for 24 h, counting down', async () => {
+    const { client, stub } = setup([forbiddenHtml(), ok()]);
+    const first = await failureOf(client.getClientInfo());
+    expect(first).toBeInstanceOf(IpBlockedError);
+    expect((first as IpBlockedError).retryAfterSeconds).toBe(86_400);
+    expect(stub.calls).toHaveLength(1);
+
+    await expect(client.getRates()).rejects.toBeInstanceOf(IpBlockedError);
+    expect(stub.calls).toHaveLength(1);
+
+    advance(3600);
+    const later = await failureOf(client.getClientInfo());
+    expect(later).toBeInstanceOf(IpBlockedError);
+    expect((later as IpBlockedError).retryAfterSeconds).toBe(82_800);
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it('is also set by a rates IP block', async () => {
+    const { client, stub } = setup([forbiddenHtml(), ok()]);
+    await expect(client.getRates()).rejects.toBeInstanceOf(IpBlockedError);
+    await expect(client.getClientInfo()).rejects.toBeInstanceOf(IpBlockedError);
+    expect(stub.calls).toHaveLength(1);
+  });
+});
+
+describe('429', () => {
+  it('returns the upstream seconds, then fails fast locally with no request', async () => {
+    const { client, stub } = setup([tooMany('42'), ok()]);
+    const first = await failureOf(client.getClientInfo());
+    expect(first).toBeInstanceOf(RateLimitedError);
+    expect(first).toMatchObject({ origin: 'upstream', retryAfterSeconds: 42 });
+
+    advance(1);
+    const second = await failureOf(client.getClientInfo());
+    expect(second).toBeInstanceOf(RateLimitedError);
+    expect(second).toMatchObject({ origin: 'local' });
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it('extends the local window to a long Retry-After and fetches again after it', async () => {
+    const { client, stub } = setup([tooMany('600'), ok()]);
+    await expect(client.getClientInfo()).rejects.toMatchObject({ retryAfterSeconds: 600 });
+
+    advance(100);
+    const mid = await failureOf(client.getClientInfo());
+    expect(mid).toMatchObject({ origin: 'local', retryAfterSeconds: 500 });
+    expect(stub.calls).toHaveLength(1);
+
+    advance(500);
+    await expect(client.getClientInfo()).resolves.toMatchObject({ stale: false });
+    expect(stub.calls).toHaveLength(2);
+  });
+});
+
+describe('token safety', () => {
+  it('never puts the canary or a body marker in an error text or a log line', async () => {
+    const marker = 'BODY-MARKER-ECHO';
+    const echo = (status: number): Response =>
+      textResponse(JSON.stringify({ errorDescription: `${CANARY} ${marker}` }), status);
+    for (const reply of [echo(403), echo(503), echo(429), echo(401), echo(200)]) {
+      const { client, info, warn } = setup([reply]);
+      const err = await failureOf(client.getClientInfo());
+      const text = toToolError(err);
+      expect(text).not.toContain(CANARY);
+      expect(text).not.toContain(marker);
+      const logged = JSON.stringify([...info.mock.calls, ...warn.mock.calls]);
+      expect(logged).not.toContain(CANARY);
+      expect(logged).not.toContain(marker);
+      for (const call of warn.mock.calls) {
+        expect(String(call[0])).toMatch(/^[\w .,;:()-]+$/);
+      }
+    }
   });
 });
