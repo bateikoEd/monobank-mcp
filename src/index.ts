@@ -1,12 +1,29 @@
 #!/usr/bin/env node
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { loadConfig } from './config.js';
+import { loadConfig, type Config } from './config.js';
+import { EnvValidationError } from './errors.js';
+import { createShutdown, installFatalHandlers } from './lifecycle.js';
 import { createLogger } from './logger.js';
 import { createServer } from './server.js';
 
 // SDK seam #1 (D-02). The environment is read exactly once, here, through loadConfig.
-const config = loadConfig(process.env);
+function loadConfigOrExit(): Config {
+  try {
+    return loadConfig(process.env);
+  } catch (error) {
+    if (error instanceof EnvValidationError) {
+      // The message holds variable names only, never values (T-01-19).
+      createLogger(undefined).error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
+}
+
+const config = loadConfigOrExit();
 const logger = createLogger(config.token);
+
+installFatalHandlers({ proc: process, logger, exit: (code) => process.exit(code) });
 
 if (config.token === undefined) {
   logger.warn(
@@ -27,18 +44,11 @@ const handle = serveStdio(() => createServer(deps), {
   },
 });
 
-let closing = false;
-const shutdown = (): void => {
-  if (closing) return;
-  closing = true;
-  handle
-    .close()
-    .catch((error: unknown) => {
-      logger.error(`shutdown failed: ${error instanceof Error ? error.name : 'non-error value'}`);
-    })
-    .finally(() => {
-      process.exit(0);
-    });
-};
+const shutdown = createShutdown({
+  close: () => handle.close(),
+  logger,
+  exit: (code) => process.exit(code),
+});
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+process.stdin.once('end', shutdown);

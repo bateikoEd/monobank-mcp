@@ -68,7 +68,9 @@ describe('createShutdown', () => {
 
   it('writes one redacted error line when close rejects and still exits 0', async () => {
     const { lines, logger, exit } = setup();
-    const close = vi.fn<() => Promise<void>>().mockRejectedValue(new Error(`close failed ${CANARY}`));
+    const close = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new Error(`close failed ${CANARY}`));
     createShutdown({ close, logger, exit })();
     await vi.waitFor(() => {
       expect(exit).toHaveBeenCalledTimes(1);
