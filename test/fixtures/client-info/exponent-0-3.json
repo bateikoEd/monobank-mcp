@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    {
+      "id": "acc-jpy",
+      "type": "black",
+      "currencyCode": 392,
+      "cashbackType": "None",
+      "balance": 1234
+    },
+    {
+      "id": "acc-kwd",
+      "type": "black",
+      "currencyCode": 414,
+      "cashbackType": "None",
+      "balance": 1234567
+    }
+  ],
+  "jars": []
+}

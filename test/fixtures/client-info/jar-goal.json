@@ -1,0 +1,27 @@
+{
+  "accounts": [],
+  "jars": [
+    {
+      "id": "jar-goal",
+      "title": "Car",
+      "description": "For the new car",
+      "currencyCode": 980,
+      "balance": 250000,
+      "goal": 1000000
+    },
+    {
+      "id": "jar-nogoal",
+      "title": "Rainy day",
+      "currencyCode": 980,
+      "balance": 1000
+    },
+    {
+      "id": "jar-zero-goal",
+      "title": "",
+      "description": "   ",
+      "currencyCode": 980,
+      "balance": 0,
+      "goal": 0
+    }
+  ]
+}

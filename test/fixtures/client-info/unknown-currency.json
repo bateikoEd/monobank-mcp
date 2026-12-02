@@ -1,0 +1,29 @@
+{
+  "accounts": [
+    {
+      "id": "acc-unknown-123",
+      "type": "black",
+      "currencyCode": 123,
+      "balance": 1000
+    },
+    {
+      "id": "acc-unknown-777",
+      "type": "black",
+      "currencyCode": 777,
+      "balance": 7
+    },
+    {
+      "id": "acc-bgn",
+      "type": "black",
+      "currencyCode": 975,
+      "balance": 2500
+    },
+    {
+      "id": "acc-xxx",
+      "type": "black",
+      "currencyCode": 999,
+      "balance": 42
+    }
+  ],
+  "jars": []
+}
