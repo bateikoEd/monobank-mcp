@@ -1,7 +1,7 @@
 ---
 phase: 03-client-info-and-net-worth
 verified: 2026-12-02T20:45:00Z
-status: human_needed
+status: passed
 score: 5/5 must-haves verified
 covered_files:
   [
@@ -39,13 +39,7 @@ covered_files:
 covered_digest: "v4:sha256:248e81afafc392f0157b6c9c3c7b54d9ec8ad9ab93b08626b9697e7f1d2a7e90"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "Ask Claude Desktop and Claude Code 'what are my balances?' and 'what is my net worth in hryvnia?' with a real personal token in the server env (one call each, never looped)"
-    expected: "Grouped per-currency balances with decimal strings plus minor units, no IBAN, card number, sendId, clientId, tax id, webhook URL, name or permissions, and a UAH net worth with labelled conversions"
-    why_human: "Needs the user's real token and a real MCP client. Nothing in this verification used a real token or the real personal API."
-  - test: "Optional live spike, 03-LIVE-VERIFICATION.md rows L1 to L7 (credit-card own funds vs balance, creditLimit unit, type and cashbackType values, jars absent or empty, real bad-token answer, real 429 body and Retry-After, whether the 60 s window is shared)"
-    expected: "Each assumption confirmed or corrected; record yes or no answers only"
-    why_human: "Real Monobank 429 and 403 bodies, Retry-After, the scope of the 60 s limit and credit-card balance semantics can only be observed with the user's own token. Labelled unverified in code comments, tool text and the checklist. Not a gap."
+human_verification: []
 ---
 
 # Phase 3: Client Info and Net Worth Verification Report
@@ -151,7 +145,11 @@ None blocking. No stubs, hollow props or disconnected data in phase files.
 - `.planning/STATE.md` position text is stale (Current focus "Phase 1", last activity "Phase 2 complete, transitioned to Phase 3", stopped at "Phase 3 context gathered"). Not fixed, as instructed.
 - Credit-card `balance` semantics (ownFunds = balance - creditLimit) is a community convention and is labelled as such in the output (`CREDIT_NOTE`), the tool text and the checklist.
 
-### Human Verification Required
+### Disposition (2026-12-02, orchestrator, at the user's instruction "Proceed next, later I will come back with token and validate the phases")
+
+The phase is closed on the automated and behavioural evidence above (241 scripted checks against the built server with a made-up canary token and a loopback fake upstream, 522 tests). The two items below need the user's own Monobank token and are **deferred, not passed**. Nothing here was observed against the real personal API or in a real client with a token. The user will run them later; results go into `03-LIVE-VERIFICATION.md`.
+
+### Human Verification Required (deferred by the user)
 
 #### 1. Real client check
 

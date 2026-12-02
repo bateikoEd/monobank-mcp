@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Walking Skeleton and Handshake** - A stdio MCP server that handshakes with real Claude clients, keeps stdout clean and never leaks the token (completed 2026-12-02)
 - [x] **Phase 2: Currency Rates End to End** - Claude can read current Monobank rates with no token, through the HTTP, cache and error layers every later tool reuses (completed 2026-12-02)
-- [ ] **Phase 3: Client Info and Net Worth** - Claude can read normalized accounts and jars and report total net worth in UAH, under a fail-fast rate limiter
+- [x] **Phase 3: Client Info and Net Worth** - Claude can read normalized accounts and jars and report total net worth in UAH, under a fail-fast rate limiter (completed 2026-12-02)
 - [ ] **Phase 4: Statements** - Claude can read a validated date range of transactions, with pending flags, truncation, a continuation cursor and sanitized text
 - [ ] **Phase 5: Hardening and CI Gate** - The full tool surface is proven against failure fixtures and the Inspector smoke test, and CI gates every push
 - [ ] **Phase 6: Open-Source Release** - The package is published to npm, documented, auto-released and listed in the MCP Registry
@@ -89,7 +89,7 @@ Plans:
   3. User who calls client info again within 60 seconds gets the cached result, and a call that cannot be served from cache fails fast with `retryAfterSeconds` instead of waiting
   4. User can ask for total net worth in UAH and see per-currency subtotals plus the converted total, with credit limits not counted as own funds and no statement request made
   5. User sees balances grouped per currency and never summed across different currencies without an explicit conversion
-**Plans**: 5/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -148,7 +148,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
-| 3. Client Info and Net Worth | 5/5 | In Progress | - |
+| 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 0/TBD | Not started | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |

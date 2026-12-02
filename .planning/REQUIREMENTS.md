@@ -16,21 +16,21 @@
 ### Tools
 
 - [x] **TOOL-01**: User can fetch current currency rates, filtered by currency pair, without a token
-- [ ] **TOOL-02**: User can fetch client info with normalized accounts and jars (balances in major units, currency codes, masked sensitive fields)
+- [x] **TOOL-02**: User can fetch client info with normalized accounts and jars (balances in major units, currency codes, masked sensitive fields)
 - [ ] **TOOL-03**: User can fetch a statement for an account or jar over a validated date range (Kyiv-time ISO dates, max 31 days + 1 hour)
 - [ ] **TOOL-04**: Statement results mark pending (`hold`) transactions and include a `truncated`/`hasMore` flag
-- [ ] **TOOL-05**: User can get total net worth in UAH computed from client info and currency rates without any statement call
+- [x] **TOOL-05**: User can get total net worth in UAH computed from client info and currency rates without any statement call
 
 ### Normalization
 
-- [ ] **NORM-01**: Amounts use integer minor-unit math and are returned as decimal strings plus minor units, never floats
+- [x] **NORM-01**: Amounts use integer minor-unit math and are returned as decimal strings plus minor units, never floats
 - [x] **NORM-02**: Currency codes map from ISO 4217 numeric to alpha codes and names, and MCC codes map to descriptions, with non-throwing fallbacks
 - [ ] **NORM-03**: Timestamps are converted from Unix seconds to ISO times and day boundaries use Europe/Kyiv
-- [ ] **NORM-04**: Aggregates are computed per currency only, never mixed across currencies
+- [x] **NORM-04**: Aggregates are computed per currency only, never mixed across currencies
 
 ### Reliability
 
-- [ ] **RELI-01**: A local rate limiter fails fast with `retryAfterSeconds` instead of sleeping, for client-info and statement
+- [x] **RELI-01**: A local rate limiter fails fast with `retryAfterSeconds` instead of sleeping, for client-info and statement
 - [x] **RELI-02**: Responses are cached in memory with a TTL and in-flight de-duplication
 - [x] **RELI-03**: A 403 (IP block) triggers a local cooldown and is never retried automatically
 - [x] **RELI-04**: Upstream error bodies are parsed text-first and mapped to static error messages by status code
@@ -39,7 +39,7 @@
 ### Security
 
 - [x] **SEC-01**: The token is read from the environment only, redacted from all logs and errors, and verified by a canary-token test
-- [ ] **SEC-02**: IBAN, masked PAN, `sendId`, `clientId`, TIN and `webHookUrl` are omitted from output by default
+- [x] **SEC-02**: IBAN, masked PAN, `sendId`, `clientId`, TIN and `webHookUrl` are omitted from output by default
 - [ ] **SEC-03**: Free-text fields (description, comment, counterparty name) are sanitized and length-capped, with control and bidi characters stripped
 
 ### Testing
@@ -105,12 +105,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RELI-03 | Phase 2 | Complete |
 | RELI-04 | Phase 2 | Complete |
 | TEST-01 | Phase 2 | Complete |
-| TOOL-02 | Phase 3 | Pending |
-| TOOL-05 | Phase 3 | Pending |
-| NORM-01 | Phase 3 | Pending |
-| NORM-04 | Phase 3 | Pending |
-| RELI-01 | Phase 3 | Pending |
-| SEC-02 | Phase 3 | Pending |
+| TOOL-02 | Phase 3 | Complete |
+| TOOL-05 | Phase 3 | Complete |
+| NORM-01 | Phase 3 | Complete |
+| NORM-04 | Phase 3 | Complete |
+| RELI-01 | Phase 3 | Complete |
+| SEC-02 | Phase 3 | Complete |
 | TOOL-03 | Phase 4 | Pending |
 | TOOL-04 | Phase 4 | Pending |
 | NORM-03 | Phase 4 | Pending |
