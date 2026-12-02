@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../../src/config.js';
+import { isAllowedBaseUrl, loadConfig } from '../../src/config.js';
 import { EnvValidationError } from '../../src/errors.js';
 
 const CANARY = `canary-${randomUUID()}`;
@@ -68,5 +68,88 @@ describe('loadConfig', () => {
     expect(error.message).toContain('MONOBANK_API_BASE_URL');
     expect(error.message).not.toContain('not a url');
     expect(error.message).not.toContain(CANARY);
+  });
+});
+
+const ACCEPTED_URLS = [
+  'https://api.monobank.ua',
+  'HTTPS://example.test/',
+  'https://example.test/prefix',
+  'http://127.0.0.1:8080',
+  'http://localhost:3000/x',
+  'http://LOCALHOST',
+  'http://[::1]:8080/x',
+  'http://[0:0:0:0:0:0:0:1]/',
+  'http://127.1',
+  'http://0x7f.1',
+];
+
+const REJECTED_URLS = [
+  'http://example.com',
+  'file:///etc/passwd',
+  'javascript:alert(1)',
+  'data:text/plain,hi',
+  'ftp://127.0.0.1',
+  'not a url',
+  '',
+  'http://localhost.evil.com',
+  'http://127.0.0.1.evil.com',
+  'http://localhost@evil.com',
+  'http://[::ffff:127.0.0.1]',
+  'http://127.0.0.2',
+  'http://user:pw@127.0.0.1:8080',
+  'https://user@api.monobank.ua',
+  'https://:pw@example.test',
+  'ws://127.0.0.1',
+];
+
+function catchError(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (err) {
+    return err;
+  }
+  return undefined;
+}
+
+describe('base url allow-list', () => {
+  it.each(ACCEPTED_URLS)('accepts %j', (raw) => {
+    expect(isAllowedBaseUrl(raw)).toBe(true);
+    expect(loadConfig({ MONOBANK_API_BASE_URL: raw }).apiBaseUrl).toBe(raw);
+  });
+
+  it.each(REJECTED_URLS)('rejects %j naming only the variable', (raw) => {
+    expect(isAllowedBaseUrl(raw)).toBe(false);
+    const caught = catchError(() =>
+      loadConfig({ MONOBANK_API_BASE_URL: raw, MONOBANK_TOKEN: CANARY }),
+    );
+    expect(caught).toBeInstanceOf(EnvValidationError);
+    const error = caught as EnvValidationError;
+    expect(error.variables).toEqual(['MONOBANK_API_BASE_URL']);
+    expect(error.message).toContain('MONOBANK_API_BASE_URL');
+    expect(error.message).not.toContain(CANARY);
+    if (raw !== '') expect(error.message).not.toContain(raw);
+  });
+});
+
+describe('token sanity', () => {
+  it.each([
+    ['a tab', 'abc\tdef'],
+    ['an inner newline', 'abc\ndef'],
+    ['an inner space', 'abc def'],
+    ['NUL', 'abc\u0000def'],
+    ['DEL', 'abc\u007fdef'],
+    ['a quoted inner space', '"abc def"'],
+  ])('rejects a token with %s naming only MONOBANK_TOKEN', (_label, raw) => {
+    const caught = catchError(() => loadConfig({ MONOBANK_TOKEN: raw }));
+    expect(caught).toBeInstanceOf(EnvValidationError);
+    const error = caught as EnvValidationError;
+    expect(error.variables).toEqual(['MONOBANK_TOKEN']);
+    expect(error.message).toContain('MONOBANK_TOKEN');
+    expect(error.message).not.toContain('abc');
+  });
+
+  it('still accepts an ordinary token', () => {
+    expect(loadConfig({ MONOBANK_TOKEN: CANARY }).token).toBe(CANARY);
   });
 });

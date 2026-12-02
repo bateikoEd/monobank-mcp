@@ -2,12 +2,32 @@ import { inspect } from 'node:util';
 import * as z from 'zod/v4';
 import { EnvValidationError } from './errors.js';
 
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+// D-02, F-6: the personal token is sent to this host, so the override is parsed with the WHATWG
+// URL parser (zod's URL validator accepts javascript:, file: and data:). Accepted: https to any
+// host, or http only on loopback. A URL carrying a username or password is always rejected, so a
+// host-only log line can never print credentials. URL.hostname keeps the brackets of an IPv6
+// literal, so it is compared against '[::1]'.
+export function isAllowedBaseUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.username !== '' || url.password !== '') return false;
+  if (url.protocol === 'https:') return true;
+  return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+}
+
 // D-10: this module is the only place that reads the environment (src/index.ts
 // just hands process.env to loadConfig).
 const EnvSchema = z.object({
   MONOBANK_TOKEN: z.string().optional(),
-  // Test-only override. Reserved slot: no module reads apiBaseUrl in Phase 1.
-  MONOBANK_API_BASE_URL: z.url().optional(),
+  // Test-only override. The personal token is sent to this host, so it must be https, or http on
+  // loopback only, and never carry credentials (D-02). The issue path stays the variable name.
+  MONOBANK_API_BASE_URL: z.string().refine(isAllowedBaseUrl).optional(),
 });
 
 export interface Config {
@@ -42,6 +62,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new EnvValidationError([...variables]);
   }
   const token = normalizeToken(result.data.MONOBANK_TOKEN);
+  // Research A7, T-03-12: whitespace or a control character would make every fetch throw on the
+  // X-Token header and read as a misleading "network error". Fail at startup, naming the variable.
+  if (token !== undefined && /[\s\p{Cc}]/u.test(token)) {
+    throw new EnvValidationError(['MONOBANK_TOKEN']);
+  }
   const apiBaseUrl = result.data.MONOBANK_API_BASE_URL;
   const masked = (): Config => ({
     token: token === undefined ? undefined : REDACTED,
