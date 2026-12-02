@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AUTH_ERROR_TEXT,
@@ -11,9 +12,11 @@ import {
   MALFORMED_RESPONSE_TEXT,
   MalformedResponseError,
   RateLimitedError,
+  StatementInputError,
   UpstreamError,
   toToolError,
 } from '../../src/errors.js';
+import { DOCUMENTED_LIMITS, STATEMENT_FLOOR, STATEMENT_INPUT } from '../../src/limits.js';
 import { MonobankClient } from '../../src/monobank/client.js';
 import { toToolHandler } from '../../src/tools/define-tool.js';
 import { getCurrencyRates } from '../../src/tools/get-currency-rates.js';
@@ -159,5 +162,63 @@ describe('through the tool handler', () => {
     expect(text).toContain('retryAfterSeconds: 86400');
     expect(text).not.toContain('<title>');
     expect(text).not.toContain('Forbidden');
+  });
+});
+
+describe('statement limits', () => {
+  it('keeps the statement figures once, in src/limits.ts', () => {
+    expect(DOCUMENTED_LIMITS.statement).toEqual({
+      requests: 1,
+      perSeconds: 60,
+      maxRangeSeconds: 2_682_000,
+      maxItems: 500,
+    });
+    expect(STATEMENT_FLOOR).toEqual({ epochSeconds: 1_483_221_600, kyivDate: '2017-01-01' });
+    expect(STATEMENT_INPUT).toEqual({ defaultLimit: 100, maxLimit: 500, maxOffset: 1000 });
+  });
+
+  it('has a header that claims no live check and names its sources', () => {
+    const source = readFileSync(new URL('../../src/limits.ts', import.meta.url), 'utf8');
+    expect(source).not.toContain('Verified against the live API');
+    expect(source).toContain('v250818');
+    expect(source).toContain('v261113');
+  });
+});
+
+describe('statement input texts', () => {
+  it('range-too-long gives the exact span, the maximum and how to split', () => {
+    const text = toToolError(
+      new StatementInputError('range-too-long', {
+        requestedSeconds: 2_682_001,
+        todayKyiv: '2026-12-02',
+      }),
+    );
+    for (const fragment of [
+      '2682001 seconds',
+      '31 days, 1 hour and 1 second',
+      '2682000 seconds (31 days and 1 hour)',
+      'at most 31 days',
+      '60 seconds',
+      'never',
+      'Today in Kyiv is 2026-12-02',
+    ]) {
+      expect(text).toContain(fragment);
+    }
+    expect(text.endsWith('Nothing was sent to Monobank.')).toBe(true);
+    expect(text).not.toContain('HTTP');
+  });
+
+  it('spells the span in days and hours when minutes and seconds are zero', () => {
+    const text = toToolError(
+      new StatementInputError('range-too-long', { requestedSeconds: 3_337_200 }),
+    );
+    expect(text).toContain('38 days and 15 hours');
+    expect(text).not.toContain('Today in Kyiv');
+  });
+
+  it('range-too-long without a span still reads as a complete text', () => {
+    const text = toToolError(new StatementInputError('range-too-long'));
+    expect(text).toContain('too long');
+    expect(text).toContain('2682000 seconds (31 days and 1 hour)');
   });
 });

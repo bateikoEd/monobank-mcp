@@ -96,6 +96,51 @@ export class MalformedResponseError extends Error {
   }
 }
 
+// D-20: an invalid get_statement input, found before anything was sent to Monobank. The message is
+// constant; toToolError builds the model-facing text from the kind alone. `todayKyiv` is kept only
+// when it looks like a locally computed YYYY-MM-DD date and `requestedSeconds` only when it is a safe
+// non-negative integer, so nothing else (an input string, an upstream body) can ever reach a text.
+export type StatementInputKind =
+  | 'bad-from'
+  | 'bad-to'
+  | 'from-in-future'
+  | 'from-not-before-to'
+  | 'before-floor'
+  | 'range-too-long'
+  | 'account-default'
+  | 'account-format'
+  | 'account-unknown'
+  | 'bad-limit'
+  | 'bad-offset';
+
+export interface StatementInputDetails {
+  readonly todayKyiv?: string;
+  readonly requestedSeconds?: number;
+}
+
+export class StatementInputError extends Error {
+  readonly kind: StatementInputKind;
+  readonly todayKyiv: string | undefined;
+  readonly requestedSeconds: number | undefined;
+
+  constructor(kind: StatementInputKind, details: StatementInputDetails = {}) {
+    super('Invalid statement input.');
+    this.name = 'StatementInputError';
+    this.kind = kind;
+    const { todayKyiv, requestedSeconds } = details;
+    this.todayKyiv =
+      typeof todayKyiv === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todayKyiv)
+        ? todayKyiv
+        : undefined;
+    this.requestedSeconds =
+      typeof requestedSeconds === 'number' &&
+      Number.isSafeInteger(requestedSeconds) &&
+      requestedSeconds >= 0
+        ? requestedSeconds
+        : undefined;
+  }
+}
+
 export const MALFORMED_RESPONSE_TEXT =
   "Monobank returned a response this server could not understand. Details are in the server's stderr log. Try again later.";
 
@@ -114,7 +159,54 @@ export const CONFIG_ERROR_TEXT =
 export const INTERNAL_ERROR_TEXT =
   "Internal error in monobank-mcp. Nothing was sent to Monobank. Details are in the server's stderr log.";
 
+function plural(count: number, unit: string): string {
+  return `${String(count)} ${unit}${count === 1 ? '' : 's'}`;
+}
+
+// Splits a non-negative integer of seconds into days, hours, minutes and seconds with integer
+// division (no floating point), naming only the non-zero parts: "31 days, 1 hour and 1 second".
+function spanText(totalSeconds: number): string {
+  const days = Math.trunc(totalSeconds / 86_400);
+  const hours = Math.trunc((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.trunc((totalSeconds % 3_600) / 60);
+  const seconds = totalSeconds % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(plural(days, 'day'));
+  if (hours > 0) parts.push(plural(hours, 'hour'));
+  if (minutes > 0) parts.push(plural(minutes, 'minute'));
+  if (seconds > 0) parts.push(plural(seconds, 'second'));
+  if (parts.length === 0) return '0 seconds';
+  const last = parts.pop();
+  return parts.length > 0 ? `${parts.join(', ')} and ${String(last)}` : String(last);
+}
+
+// D-20: static, fix-oriented text per kind. Only numbers our own code computed and the locally
+// computed Kyiv date are interpolated; err.message is never read.
+function statementInputText(err: StatementInputError): string {
+  const { requests, perSeconds, maxRangeSeconds } = DOCUMENTED_LIMITS.statement;
+  const today = err.todayKyiv === undefined ? '' : ` Today in Kyiv is ${err.todayKyiv}.`;
+  const sent = ' Nothing was sent to Monobank.';
+  switch (err.kind) {
+    case 'range-too-long': {
+      const requested =
+        err.requestedSeconds === undefined
+          ? 'The requested range is too long.'
+          : `The requested range is ${String(err.requestedSeconds)} seconds (${spanText(err.requestedSeconds)}), which is too long.`;
+      return (
+        `${requested} Monobank allows at most ${String(maxRangeSeconds)} seconds (${spanText(maxRangeSeconds)}) per statement request. ` +
+        'Split it into ranges of at most 31 days and call get_statement once per range, ' +
+        `waiting ${String(perSeconds)} seconds between calls (Monobank documents ${String(requests)} request per ${String(perSeconds)} seconds for statements); never call it in a loop.` +
+        today +
+        sent
+      );
+    }
+    default:
+      return `Invalid statement input (${err.kind}).${today}${sent}`;
+  }
+}
+
 export function toToolError(err: unknown): string {
+  if (err instanceof StatementInputError) return statementInputText(err);
   if (err instanceof ConfigError) return CONFIG_ERROR_TEXT;
   if (err instanceof NotImplementedError) {
     return `${err.tool} is not implemented yet in this build. Nothing was requested from Monobank.`;
