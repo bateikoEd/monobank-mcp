@@ -1,4 +1,5 @@
 import {
+  AuthError,
   ConfigError,
   IpBlockedError,
   MalformedResponseError,
@@ -60,6 +61,17 @@ async function readCappedText(res: Response): Promise<BodyRead> {
   return { text: Buffer.concat(chunks).toString('utf8'), truncated: false };
 }
 
+// F-4: true only for a body that parses to a non-null, non-array object. The text is tested for its
+// shape and then dropped: no part of it ever reaches a message, a log line or a result.
+function isJsonObject(text: string): boolean {
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
 // D-09: text first, status code before any parse, one attempt, no retry, no sleep (RELI-03).
 // Upstream bodies and caught errors are never read into a message (T-02-05).
 export async function getJson(
@@ -93,9 +105,18 @@ export async function getJson(
   }
   // Status decides before any parse, so an HTML or plain-text WAF page can never become a parse
   // error (research Pitfall 2). On the public endpoint no token is sent, so a 403 is an IP block.
-  if (res.status === 403 && endpoint.forbidden === 'ip-block') {
+  if (res.status === 403) {
+    // D-21, F-4: on an auth endpoint a 403 whose body is a JSON object is read as a rejected token;
+    // anything else (HTML, plain text, empty, an array, a string, a truncated body) is read as an IP
+    // block. The live bad-token and IP-block bodies are unverified (research A3), so this is a
+    // best guess from the body's shape; only the shape is tested, the text is never used.
+    if (endpoint.forbidden === 'auth' && !body.truncated && isJsonObject(body.text)) {
+      throw new AuthError();
+    }
     throw new IpBlockedError(IP_BLOCK_COOLDOWN_SECONDS);
   }
+  // Research A5: harmless hardening, a 401 on an auth endpoint is also a rejected token.
+  if (res.status === 401 && endpoint.auth) throw new AuthError();
   if (res.status === 429) {
     throw new RateLimitedError(
       parseRetryAfter(res.headers.get('retry-after'), endpoint.minIntervalSeconds),

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  AUTH_ERROR_TEXT,
+  AuthError,
   CONFIG_ERROR_TEXT,
   ConfigError,
   EnvValidationError,
@@ -70,8 +72,29 @@ describe('upstream error texts', () => {
     expect(text).not.toContain('day');
   });
 
+  it('IpBlockedError says "usually" and that a restart clears the local pause', () => {
+    const text = toToolError(new IpBlockedError(86_400));
+    expect(text).toContain('HTTP 403');
+    expect(text).toContain('usually');
+    expect(text).toContain('clears this local pause');
+    expect(text).toContain('MONOBANK_TOKEN was just changed');
+  });
+
+  it('maps AuthError to AUTH_ERROR_TEXT, which names the variable and never asks for the token', () => {
+    expect(toToolError(new AuthError())).toBe(AUTH_ERROR_TEXT);
+    for (const fragment of [
+      'MONOBANK_TOKEN',
+      'rejected',
+      'restart',
+      'never ask the user to paste',
+    ]) {
+      expect(AUTH_ERROR_TEXT.toLowerCase()).toContain(fragment.toLowerCase());
+    }
+  });
+
   it('never echoes an error message, whatever it was overwritten with', () => {
     const errors = [
+      new AuthError(),
       new RateLimitedError(42),
       new IpBlockedError(86_400),
       new UpstreamError('server', 500),
