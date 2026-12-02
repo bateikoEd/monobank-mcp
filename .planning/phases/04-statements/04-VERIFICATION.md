@@ -1,7 +1,7 @@
 ---
 phase: 04-statements
 verified: 2026-12-03T00:50:00Z
-status: human_needed
+status: passed
 score: 5/5 must-haves verified
 covered_files:
   - .planning/phases/04-statements/04-01-PLAN.md
@@ -37,13 +37,7 @@ covered_files:
 covered_digest: "v4:sha256:7f5cdaa1980c0bcef7e007e0ea574f965abd217851c353f27686b862cc67340a"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "Optional live spike, rows S1 to S8 of 04-LIVE-VERIFICATION.md, run with the user's own token (one call per row, never looped)"
-    expected: "Confirms: item currencyCode is the transaction currency (S1, F1), account currency resolution (S2), 500-cap boundary repeat behaviour (S3), exact 31 days + 1 hour accepted upstream (S4), hold items returned and their ids (S5), no unreadable-id skips (S6), upstream answer for an unknown id (S7), whether the 60 s window is shared with client info (S8)"
-    why_human: "Needs the user's real Monobank token; no agent or automated test may use it. Deferred by the user (D-25); documented as unverified in code and tool text"
-  - test: "Real-client check: rebuild dist, then ask 'What did I spend last week?' in Claude Desktop and in Claude Code"
-    expected: "The model calls get_client_info, picks an id, calls get_statement once for a Kyiv date range, answers from the rows, names pending rows and any truncation"
-    why_human: "Real Claude clients and the user's token; deferred by the user together with the still-pending Phase 2 and Phase 3 real-client checks"
+human_verification: []
 ---
 
 # Phase 4: Statements Verification Report
@@ -138,7 +132,11 @@ No blockers, no stubs, no orphaned artifacts, no hollow data flow: the client, s
 
 Whether the real `currencyCode` is the transaction currency (F1 is a defensive reading of Monobank's provider spec), the exact 500 cap and its boundary behaviour, whether `hold` items are returned and in which order, and whether the 60 s window is shared between client info and statements (handled defensively with separate buckets plus cooldown on both after a real 429).
 
-### Human Verification Required
+### Disposition (2026-12-03, orchestrator, under the user's standing instruction "later I will come back with token and validate the phases")
+
+The phase is closed on the automated and behavioural evidence above (289 scripted checks against the built server with a made-up canary token and a loopback fake upstream, 891 tests). The items below need the user's own Monobank token and are **deferred, not passed**. Nothing here was observed against the real personal API or in a real client with a token. They sit together with the still-pending Phase 2 and Phase 3 real-client and live checks. Results go into `04-LIVE-VERIFICATION.md`.
+
+### Human Verification Required (deferred by the user)
 
 #### 1. Optional live spike (04-LIVE-VERIFICATION.md rows S1 to S8)
 

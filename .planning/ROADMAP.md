@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Walking Skeleton and Handshake** - A stdio MCP server that handshakes with real Claude clients, keeps stdout clean and never leaks the token (completed 2026-12-02)
 - [x] **Phase 2: Currency Rates End to End** - Claude can read current Monobank rates with no token, through the HTTP, cache and error layers every later tool reuses (completed 2026-12-02)
 - [x] **Phase 3: Client Info and Net Worth** - Claude can read normalized accounts and jars and report total net worth in UAH, under a fail-fast rate limiter (completed 2026-12-02)
-- [ ] **Phase 4: Statements** - Claude can read a validated date range of transactions, with pending flags, truncation, a continuation cursor and sanitized text
+- [x] **Phase 4: Statements** - Claude can read a validated date range of transactions, with pending flags, truncation, a continuation cursor and sanitized text (completed 2026-12-03)
 - [ ] **Phase 5: Hardening and CI Gate** - The full tool surface is proven against failure fixtures and the Inspector smoke test, and CI gates every push
 - [ ] **Phase 6: Open-Source Release** - The package is published to npm, documented, auto-released and listed in the MCP Registry
 
@@ -112,7 +112,7 @@ Plans:
   3. User who receives exactly 500 items sees `truncated`/`hasMore` set and a `nextTo` cursor, and following it returns older transactions with no duplicate ids
   4. User who repeats the same statement request within the cache window gets the cached answer, and a different request inside the 60-second window fails fast with `retryAfterSeconds`
   5. User sees counterparty names, descriptions and comments with control and bidi characters stripped and length capped, so hostile text cannot smuggle instructions to the model
-**Plans**: 8/8 plans executed
+**Plans**: 8/8 plans complete
 
 Plans:
 **Wave 1**
@@ -166,6 +166,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
-| 4. Statements | 8/8 | In Progress | - |
+| 4. Statements | 8/8 | Complete    | 2026-12-03 |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |
