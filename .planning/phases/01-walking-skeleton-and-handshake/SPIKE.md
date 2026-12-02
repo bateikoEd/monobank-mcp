@@ -20,6 +20,7 @@ Spike target: the built tracer `dist/index.js` (stub tool `get_client_info` only
 - result: claude-code-session = PASS | version: Claude Code 2.1.326 | evidence: nested `claude -p` with ad-hoc `--mcp-config --strict-mcp-config`; init event lists monobank-spike status connected and tool mcp__monobank-spike__get_client_info; jq acceptance filter printed true
 - result: claude-code-manual = PASS | version: Claude Code 2.1.326 | evidence: human reported claude-code: pass for the interactive session (connected, get_client_info listed, MONOBANK_TOKEN-not-set relayed)
 - result: claude-desktop = PASS | version: Claude Desktop 7.37095.0 | evidence: after full relaunch mcp-server-monobank.log shows connected, initialize, notifications/initialized and tools/list answered; get_client_info listed with `refresh` boolean; no-token call returned the actionable ConfigError isError result with no token echoed; no Server disconnected
+- result: claude-desktop-final = PASS | version: 7.37095.0 | evidence: Desktop relaunched on final build; mcp-server-monobank.log shows handshake and tools/list answered, no-token warning, 0 disconnect or JSON parse errors; direct stdio run of the registered command returned the actionable ConfigError; verified by the orchestrator at the user's request, no new in-chat prompt (in-chat call was confirmed by the user at plan 01-03)
 
 ## Results
 
