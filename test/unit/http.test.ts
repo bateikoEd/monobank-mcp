@@ -213,3 +213,11 @@ describe('body cap', () => {
     );
   });
 });
+
+describe('no-network guard', () => {
+  it('makes the global fetch reject under vitest (TEST-01)', async () => {
+    await expect(fetch('https://api.monobank.ua/bank/currency')).rejects.toThrow(
+      'Network access is disabled in tests',
+    );
+  });
+});
