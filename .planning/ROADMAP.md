@@ -89,12 +89,12 @@ Plans:
   3. User who calls client info again within 60 seconds gets the cached result, and a call that cannot be served from cache fails fast with `retryAfterSeconds` instead of waiting
   4. User can ask for total net worth in UAH and see per-currency subtotals plus the converted total, with credit limits not counted as own funds and no statement request made
   5. User sees balances grouped per currency and never summed across different currencies without an explicit conversion
-**Plans**: 5 plans
+**Plans**: 2/5 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 03-01-PLAN.md — Tracer: get_client_info real end to end (X-Token only on /personal/client-info, PII dropped at the schema, 60 s cache, exact per-currency text), F-9 e2e token guard, base-URL warning
-- [ ] 03-02-PLAN.md — Base-URL allow-list and token sanity (startup exit 1), the fail-fast local limiter primitive, currency generator validation (Phase 2 F2)
+- [x] 03-01-PLAN.md — Tracer: get_client_info real end to end (X-Token only on /personal/client-info, PII dropped at the schema, 60 s cache, exact per-currency text), F-9 e2e token guard, base-URL warning
+- [x] 03-02-PLAN.md — Base-URL allow-list and token sanity (startup exit 1), the fail-fast local limiter primitive, currency generator validation (Phase 2 F2)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-03-PLAN.md — Client-info output matrix: hostile text, exact minor units, schema boundary and PII sentinels, every formatter rule
@@ -148,7 +148,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
-| 3. Client Info and Net Worth | 0/5 | Not started | - |
+| 3. Client Info and Net Worth | 2/5 | In Progress | - |
 | 4. Statements | 0/TBD | Not started | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |
