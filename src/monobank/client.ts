@@ -1,4 +1,5 @@
 import { AuthError, IpBlockedError, RateLimitedError, UpstreamError } from '../errors.js';
+import { DOCUMENTED_LIMITS } from '../limits.js';
 import type { Logger } from '../logger.js';
 import { TtlCache } from './cache.js';
 import { parseClientInfo, type ClientInfo } from './client-info-schema.js';
@@ -17,6 +18,14 @@ import {
 // D-09, F8: this server's own memory bounds, not Monobank figures. Statement data stays in process
 // memory only. Twenty pages and twenty boundary memos keep a long session from growing unbounded.
 const STATEMENT_CACHE_MAX_ENTRIES = 20;
+const BOUNDARY_MEMO_MAX_ENTRIES = 20;
+
+// F8: the ids of the items at a truncated page's cursor second, kept so the next page (which may
+// repeat that second) can drop them. Ids only: no time, text or amount is stored.
+interface BoundaryMemo {
+  readonly ids: ReadonlySet<string>;
+  readonly storedAt: number;
+}
 
 export type StaleReason = 'rate-limited' | 'ip-blocked' | 'unavailable';
 
@@ -87,6 +96,11 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
   readonly #infoCache: TtlCache<ClientInfo>;
   // D-09, F3: validated statement pages, keyed by account, from and to-or-'now'.
   readonly #statementCache: TtlCache<StatementPage>;
+  // F8: bounded to BOUNDARY_MEMO_MAX_ENTRIES, oldest key evicted first, keyed `account|cursor`.
+  readonly #boundary = new Map<string, BoundaryMemo>();
+  // F1: numeric currency of every account and jar, replaced from each successful client-info load.
+  // Ids and codes only, in memory, never logged.
+  #currencyById = new Map<string, number>();
   // D-18: one fail-fast limiter, one bucket per endpoint. Only the client-info loader uses it.
   readonly #limiter: RateLimiter;
   // A true private field: JSON.stringify and util.inspect cannot show it (T-03-03).
@@ -173,12 +187,17 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
     return { page: hit.value, ageSeconds: Math.floor(hit.ageMs / 1000), stale: false };
   }
 
+  // D-02: the ids client info currently lists, from the cached entry younger than the stale cap.
+  // Never loads, so it never spends a request or a limiter slot.
   cachedAccountIds(): ReadonlySet<string> | undefined {
-    return undefined;
+    const cached = this.#infoCache.peek('client-info', ENDPOINTS.clientInfo.staleMaxSeconds * 1000);
+    if (cached === undefined) return undefined;
+    return new Set([...cached.value.accounts, ...cached.value.jars].map((entry) => entry.id));
   }
 
-  accountCurrency(): number | undefined {
-    return undefined;
+  // F1: answers from the memo of the last successful client-info load. Never loads.
+  accountCurrency(account: string): number | undefined {
+    return this.#currencyById.get(account);
   }
 
   async getRates(): Promise<RatesResult> {
@@ -300,6 +319,10 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
       throw err;
     }
     const info = parseClientInfo(body);
+    // F1: replaced wholesale on every successful load, so a closed account does not linger.
+    this.#currencyById = new Map(
+      [...info.accounts, ...info.jars].map((entry) => [entry.id, entry.currencyCode]),
+    );
     // Counts only: ids, balances, titles and bodies never reach the log.
     if (info.dropped > 0) {
       this.#logger.warn(`dropped ${String(info.dropped)} malformed entries from the client info`);
@@ -339,24 +362,79 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
     );
     const parsed = parseStatement(body);
     // F6: never trust upstream order. Array.prototype.sort is stable, so ties keep upstream order.
-    const items = [...parsed.items].sort((a, b) => b.time - a.time);
+    let items = [...parsed.items].sort((a, b) => b.time - a.time);
+
+    // F8, D-12: an explicit `to` that continues a truncated page may repeat the cursor second, so
+    // drop the ids remembered for it. With no usable memo the repeat risk is counted, not hidden.
+    let duplicatesDropped = 0;
+    let unmatchedBoundaryCount = 0;
+    if (!openEnded) {
+      const memo = this.#boundary.get(boundaryKey(request.account, to));
+      const usable =
+        memo !== undefined && this.#now() - memo.storedAt < endpoint.staleMaxSeconds * 1000;
+      if (usable) {
+        const before = items.length;
+        items = items.filter((item) => !(item.time === to && memo.ids.has(item.id)));
+        duplicatesDropped = before - items.length;
+      } else {
+        unmatchedBoundaryCount = items.filter((item) => item.time === to).length;
+      }
+    }
+
+    // D-11: truncated is decided on the raw count (a full page whose entries were dropped as
+    // malformed is still full). The cursor is the oldest returned time; when every item sits on the
+    // requested end second it steps back one second so the next call cannot repeat the same page.
+    // A cursor that cannot move past the range start means the range is complete.
+    const oldest = items.at(-1)?.time;
+    let nextTo: number | undefined;
+    if (parsed.rawCount >= DOCUMENTED_LIMITS.statement.maxItems && oldest !== undefined) {
+      const candidate = oldest === to ? to - 1 : oldest;
+      if (candidate > request.fromSeconds) nextTo = candidate;
+    }
+    if (nextTo !== undefined) this.#rememberBoundary(request.account, nextTo, items);
+
+    // Counts only: ids, times, texts and amounts never reach the log.
     if (parsed.dropped > 0) {
       this.#logger.warn(`dropped ${String(parsed.dropped)} malformed entries from the statement`);
     }
-    this.#logger.info(`fetched statement (${String(items.length)} items, truncated no)`);
+    this.#logger.info(
+      `fetched statement (${String(items.length)} items, truncated ${nextTo === undefined ? 'no' : 'yes'})`,
+    );
     return {
       items,
       rawCount: parsed.rawCount,
       dropped: parsed.dropped,
-      duplicatesDropped: 0,
-      unmatchedBoundaryCount: 0,
+      duplicatesDropped,
+      unmatchedBoundaryCount,
       fromSeconds: request.fromSeconds,
       toSeconds: to,
       openEnded,
-      truncated: false,
-      nextTo: undefined,
+      truncated: nextTo !== undefined,
+      nextTo,
     };
   }
+
+  // Delete then set moves a refreshed key to the end of the Map's insertion order, so the first key
+  // is always the oldest one and is the one evicted when the bound is passed.
+  #rememberBoundary(
+    account: string,
+    cursor: number,
+    items: readonly { readonly id: string; readonly time: number }[],
+  ): void {
+    const key = boundaryKey(account, cursor);
+    const ids = new Set(items.filter((item) => item.time === cursor).map((item) => item.id));
+    this.#boundary.delete(key);
+    this.#boundary.set(key, { ids, storedAt: this.#now() });
+    while (this.#boundary.size > BOUNDARY_MEMO_MAX_ENTRIES) {
+      const oldest = this.#boundary.keys().next();
+      if (oldest.done === true) break;
+      this.#boundary.delete(oldest.value);
+    }
+  }
+}
+
+function boundaryKey(account: string, to: number): string {
+  return `${account}|${String(to)}`;
 }
 
 // F3: an open-ended request is keyed with the literal 'now', so "this week" asked twice is one

@@ -8,6 +8,7 @@ import {
   type FetchStub,
   type StubReply,
 } from '../helpers/fetch-stub.js';
+import { buildItem, buildItems } from '../helpers/statement-factory.js';
 
 // D-08 to D-12: fake timers drive the injected clock. The HTTP timeout is an AbortSignal.timeout
 // that fake timers do not control, so nothing here depends on it.
@@ -144,5 +145,268 @@ describe('cache key', () => {
     advance(60);
     await client.getStatement({ account: 'acc-2', fromSeconds: FROM, toSeconds: TO });
     expect(stub.calls).toHaveLength(3);
+  });
+});
+
+function clientInfoOk(): Response {
+  return jsonResponse(JSON.parse(readFixture('ok-multi-currency.json', 'client-info')) as unknown);
+}
+
+function pageOf(items: unknown[]): Response {
+  return jsonResponse(items);
+}
+
+const NEWEST = 1794700000;
+const STEP = 60;
+// Time of the 500th (oldest) item of a full page built from NEWEST with STEP.
+const OLDEST_OF_500 = NEWEST - 499 * STEP;
+
+describe('truncation and cursor', () => {
+  const request = { account: 'acc-1', fromSeconds: FROM, toSeconds: TO };
+
+  it('flags exactly 500 items as truncated with nextTo at the oldest time', async () => {
+    const { client } = setup([pageOf(buildItems({ count: 500, newest: NEWEST, step: STEP }))]);
+    const { page } = await client.getStatement(request);
+    expect(page.items).toHaveLength(500);
+    expect(page.truncated).toBe(true);
+    expect(page.nextTo).toBe(OLDEST_OF_500);
+    expect(page.items[0]?.time).toBe(NEWEST);
+    expect(page.items.at(-1)?.time).toBe(OLDEST_OF_500);
+  });
+
+  it('is complete under 500 items', async () => {
+    const { client } = setup([pageOf(buildItems({ count: 499, newest: NEWEST, step: STEP }))]);
+    const { page } = await client.getStatement(request);
+    expect(page).toMatchObject({ truncated: false, nextTo: undefined });
+    expect(page.items).toHaveLength(499);
+  });
+
+  it('flags 501 items served in shuffled order as truncated and sorts them newest first', async () => {
+    const items = buildItems({ count: 501, newest: NEWEST, step: STEP });
+    const reordered = [...items.slice(250), ...items.slice(0, 250)].reverse();
+    const { client } = setup([pageOf(reordered)]);
+    const { page } = await client.getStatement(request);
+    expect(page.truncated).toBe(true);
+    expect(page.nextTo).toBe(NEWEST - 500 * STEP);
+    const times = page.items.map((item) => item.time);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(page.items).toHaveLength(501);
+  });
+
+  it('is complete when 500 items reach back to the range start', async () => {
+    const { client } = setup([pageOf(buildItems({ count: 500, newest: NEWEST, step: STEP }))]);
+    const { page } = await client.getStatement({ ...request, fromSeconds: OLDEST_OF_500 });
+    expect(page).toMatchObject({ truncated: false, nextTo: undefined });
+  });
+
+  it('is complete when 500 items reach back before the range start', async () => {
+    const { client } = setup([pageOf(buildItems({ count: 500, newest: NEWEST, step: STEP }))]);
+    const { page } = await client.getStatement({ ...request, fromSeconds: OLDEST_OF_500 + 1 });
+    expect(page.truncated).toBe(false);
+  });
+
+  it('steps the cursor back one second when every item sits on the requested end second', async () => {
+    const { client } = setup([pageOf(buildItems({ count: 500, newest: NEWEST, step: 0 }))]);
+    const { page } = await client.getStatement({ ...request, toSeconds: NEWEST });
+    expect(page.truncated).toBe(true);
+    expect(page.nextTo).toBe(NEWEST - 1);
+  });
+
+  it('decides truncation on the raw count when malformed entries are dropped', async () => {
+    const items = buildItems({ count: 500, newest: NEWEST, step: STEP });
+    items[10] = { id: 'bad id with spaces', time: 'x' };
+    items[20] = { nothing: true };
+    const { client, warn } = setup([pageOf(items)]);
+    const { page } = await client.getStatement(request);
+    expect(page.items).toHaveLength(498);
+    expect(page.dropped).toBe(2);
+    expect(page.rawCount).toBe(500);
+    expect(page.truncated).toBe(true);
+    expect(warn).toHaveBeenCalledWith('dropped 2 malformed entries from the statement');
+  });
+
+  it('logs only counts and a yes or no word for the fetch', async () => {
+    const { client, info } = setup([
+      pageOf(buildItems({ count: 500, newest: NEWEST, step: STEP })),
+    ]);
+    await client.getStatement(request);
+    expect(info).toHaveBeenCalledWith('fetched statement (500 items, truncated yes)');
+  });
+});
+
+describe('boundary de-duplication', () => {
+  const first = { account: 'acc-1', fromSeconds: FROM, toSeconds: TO };
+
+  async function fullFirstPage(h: Harness): Promise<number> {
+    const { page } = await h.client.getStatement(first);
+    return page.nextTo ?? -1;
+  }
+
+  it('drops a repeated boundary id on the next page and keeps a new same-second item', async () => {
+    const page1 = buildItems({ count: 500, newest: NEWEST, step: STEP });
+    const boundaryId = (page1[499] as { id: string }).id;
+    const second = [
+      buildItem({ id: boundaryId, time: OLDEST_OF_500 }),
+      buildItem({ id: 'new-same-second', time: OLDEST_OF_500 }),
+      ...buildItems({ count: 28, newest: OLDEST_OF_500 - STEP, step: STEP, prefix: 'older-' }),
+    ];
+    const h = setup([pageOf(page1), pageOf(second)]);
+    const nextTo = await fullFirstPage(h);
+    expect(nextTo).toBe(OLDEST_OF_500);
+
+    advance(60);
+    const next = await h.client.getStatement({ ...first, toSeconds: nextTo });
+    expect(h.stub.calls[1]?.url.endsWith(`/${String(nextTo)}`)).toBe(true);
+    expect(next.page.duplicatesDropped).toBe(1);
+    expect(next.page.unmatchedBoundaryCount).toBe(0);
+    expect(next.page.items.map((item) => item.id)).toContain('new-same-second');
+    expect(next.page.items).toHaveLength(29);
+    const firstIds = new Set(page1.map((item) => (item as { id: string }).id));
+    for (const item of next.page.items) expect(firstIds.has(item.id)).toBe(false);
+  });
+
+  it('never drops an item at another second, even with a remembered id', async () => {
+    const page1 = buildItems({ count: 500, newest: NEWEST, step: STEP });
+    const boundaryId = (page1[499] as { id: string }).id;
+    const h = setup([
+      pageOf(page1),
+      pageOf([buildItem({ id: boundaryId, time: OLDEST_OF_500 - 1 })]),
+    ]);
+    const nextTo = await fullFirstPage(h);
+    advance(60);
+    const next = await h.client.getStatement({ ...first, toSeconds: nextTo });
+    expect(next.page.duplicatesDropped).toBe(0);
+    expect(next.page.items).toHaveLength(1);
+  });
+
+  it('counts items at the end second as possibly repeated when no memo matches', async () => {
+    const to = 1794600000;
+    const items = [
+      buildItem({ id: 'a-1', time: to }),
+      buildItem({ id: 'a-2', time: to }),
+      buildItem({ id: 'a-3', time: to }),
+      buildItem({ id: 'a-4', time: to - 5 }),
+    ];
+    const { client } = setup([pageOf(items)]);
+    const { page } = await client.getStatement({ ...first, toSeconds: to });
+    expect(page.unmatchedBoundaryCount).toBe(3);
+    expect(page.duplicatesDropped).toBe(0);
+    expect(page.items).toHaveLength(4);
+  });
+
+  it('reports no unmatched boundary for an open-ended request', async () => {
+    const items = [
+      buildItem({ id: 'o-1', time: T0_SECONDS }),
+      buildItem({ id: 'o-2', time: T0_SECONDS - 1 }),
+    ];
+    const { client } = setup([pageOf(items)]);
+    const { page } = await client.getStatement({ ...first, toSeconds: undefined });
+    expect(page.unmatchedBoundaryCount).toBe(0);
+  });
+
+  // Each different request needs its own 60 s window, so the 21 loads span 20 minutes.
+  async function loadTwentyOne(h: Harness): Promise<void> {
+    for (let index = 0; index < 21; index += 1) {
+      await h.client.getStatement({
+        account: `acc-${String(index)}`,
+        fromSeconds: FROM,
+        toSeconds: TO,
+      });
+      advance(60);
+    }
+  }
+
+  function twentyOneFullPages(): Response[] {
+    const replies: Response[] = [];
+    for (let index = 0; index < 21; index += 1) {
+      replies.push(
+        pageOf(
+          buildItems({ count: 500, newest: NEWEST, step: STEP, prefix: `p${String(index)}-` }),
+        ),
+      );
+    }
+    return replies;
+  }
+
+  it('evicts the oldest memo after 21 truncated pages and keeps the next one', async () => {
+    const h = setup([
+      ...twentyOneFullPages(),
+      pageOf([buildItem({ id: 'p0-0499', time: OLDEST_OF_500 })]),
+      pageOf([buildItem({ id: 'p1-0499', time: OLDEST_OF_500 })]),
+    ]);
+    await loadTwentyOne(h);
+    // The loads took 20 minutes, which would age every early memo out by itself. Rewinding the
+    // clock (the limiter frees a bucket whose clock moved backwards) isolates the size bound:
+    // both memos are young again, so only eviction can explain a missing one.
+    vi.setSystemTime(T0 + 61_000);
+    const evicted = await h.client.getStatement({
+      account: 'acc-0',
+      fromSeconds: FROM,
+      toSeconds: OLDEST_OF_500,
+    });
+    expect(evicted.page.duplicatesDropped).toBe(0);
+    expect(evicted.page.unmatchedBoundaryCount).toBe(1);
+
+    advance(60);
+    const kept = await h.client.getStatement({
+      account: 'acc-1',
+      fromSeconds: FROM,
+      toSeconds: OLDEST_OF_500,
+    });
+    expect(kept.page.duplicatesDropped).toBe(1);
+    expect(kept.page.unmatchedBoundaryCount).toBe(0);
+  });
+
+  it('ignores a memo older than 900 s', async () => {
+    const page1 = buildItems({ count: 500, newest: NEWEST, step: STEP });
+    const boundaryId = (page1[499] as { id: string }).id;
+    const h = setup([pageOf(page1), pageOf([buildItem({ id: boundaryId, time: OLDEST_OF_500 })])]);
+    const nextTo = await fullFirstPage(h);
+    advance(900);
+    const next = await h.client.getStatement({ ...first, toSeconds: nextTo });
+    expect(next.page.duplicatesDropped).toBe(0);
+    expect(next.page.unmatchedBoundaryCount).toBe(1);
+  });
+});
+
+describe('memos', () => {
+  it('knows nothing before client info has been loaded, and never fetches', () => {
+    const { client, stub } = setup([]);
+    expect(client.accountCurrency('acc-uah-black-0001')).toBeUndefined();
+    expect(client.cachedAccountIds()).toBeUndefined();
+    expect(stub.calls).toHaveLength(0);
+  });
+
+  it('remembers every account and jar currency after a successful client-info load', async () => {
+    const { client, stub } = setup([clientInfoOk()]);
+    await client.getClientInfo();
+    expect(client.accountCurrency('acc-uah-black-0001')).toBe(980);
+    expect(client.accountCurrency('acc-usd-black-0003')).toBe(840);
+    expect(client.accountCurrency('acc-eur-fop-0004')).toBe(978);
+    expect(client.accountCurrency('jar-uah-0001')).toBe(980);
+    expect(client.accountCurrency('jar-usd-0002')).toBe(840);
+    expect(client.accountCurrency('unknown')).toBeUndefined();
+    expect(client.cachedAccountIds()).toEqual(
+      new Set([
+        'acc-uah-black-0001',
+        'acc-uah-white-0002',
+        'acc-usd-black-0003',
+        'acc-eur-fop-0004',
+        'jar-uah-0001',
+        'jar-usd-0002',
+      ]),
+    );
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it('stops listing ids at 900 s while the currency memo keeps answering', async () => {
+    const { client, stub } = setup([clientInfoOk()]);
+    await client.getClientInfo();
+    advance(899);
+    expect(client.cachedAccountIds()?.has('jar-uah-0001')).toBe(true);
+    advance(1);
+    expect(client.cachedAccountIds()).toBeUndefined();
+    expect(client.accountCurrency('acc-usd-black-0003')).toBe(840);
+    expect(stub.calls).toHaveLength(1);
   });
 });
