@@ -4,6 +4,7 @@ import { TtlCache } from './cache.js';
 import { parseClientInfo, type ClientInfo } from './client-info-schema.js';
 import { ENDPOINTS, IP_BLOCK_COOLDOWN_SECONDS } from './endpoints.js';
 import { getJson, type HttpDeps } from './http.js';
+import { RateLimiter } from './rate-limiter.js';
 import { parseRates, type Rate } from './schemas.js';
 
 export type StaleReason = 'rate-limited' | 'ip-blocked' | 'unavailable';
@@ -73,6 +74,8 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
   // D-19: one entry, shared by every tool that reads client info. Holds only the validated,
   // PII-free ClientInfo.
   readonly #infoCache: TtlCache<ClientInfo>;
+  // D-18: one fail-fast limiter, one bucket per endpoint. Only the client-info loader uses it.
+  readonly #limiter: RateLimiter;
   // A true private field: JSON.stringify and util.inspect cannot show it (T-03-03).
   readonly #token: string | undefined;
   readonly #now: () => number;
@@ -92,6 +95,7 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
     this.#now = options.now;
     this.#cache = new TtlCache(options.now);
     this.#infoCache = new TtlCache(options.now);
+    this.#limiter = new RateLimiter(options.now);
     this.#token = options.token;
   }
 
@@ -180,6 +184,12 @@ export class MonobankClient implements RatesSource, ClientInfoSource {
   }
 
   async #loadClientInfo(): Promise<ClientInfo> {
+    // D-18, D-20: the limiter stamps the attempt before the request, inside the loader, so a fresh
+    // cache hit never consults it and a failing upstream is asked at most once per interval.
+    this.#limiter.acquire(
+      ENDPOINTS.clientInfo.bucket,
+      ENDPOINTS.clientInfo.minIntervalSeconds * 1000,
+    );
     const body = await getJson(this.#http, ENDPOINTS.clientInfo, this.#token);
     const info = parseClientInfo(body);
     // Counts only: ids, balances, titles and bodies never reach the log.
