@@ -1,5 +1,10 @@
-import { MalformedResponseError, UpstreamError } from '../errors.js';
-import type { Endpoint } from './endpoints.js';
+import {
+  IpBlockedError,
+  MalformedResponseError,
+  RateLimitedError,
+  UpstreamError,
+} from '../errors.js';
+import { IP_BLOCK_COOLDOWN_SECONDS, type Endpoint } from './endpoints.js';
 
 // D-08: no token field. The public endpoint never carries the personal-token header (D-04, T-02-04).
 export interface HttpDeps {
@@ -12,6 +17,19 @@ export interface HttpDeps {
 // String concatenation on purpose: resolving the path with the URL constructor drops a base path prefix.
 export function joinUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${path}`;
+}
+
+const RETRY_AFTER_MIN_SECONDS = 1;
+const RETRY_AFTER_MAX_SECONDS = 3600;
+
+// D-11, T-02-15: a Retry-After is used only when it is one to six ASCII digits. An HTTP date, a
+// negative number, junk or a huge value falls back to the endpoint interval, and the result is
+// clamped so a hostile header can neither set a day-long wait nor a zero-second hot loop. The
+// header text itself is never echoed anywhere.
+export function parseRetryAfter(header: string | null, fallbackSeconds: number): number {
+  const trimmed = header?.trim() ?? '';
+  const seconds = /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : fallbackSeconds;
+  return Math.min(RETRY_AFTER_MAX_SECONDS, Math.max(RETRY_AFTER_MIN_SECONDS, seconds));
 }
 
 // D-09: text first, status code before any parse, one attempt, no retry, no sleep (RELI-03).
@@ -31,6 +49,16 @@ export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unkno
     text = await res.text();
   } catch {
     throw new UpstreamError('network');
+  }
+  // Status decides before any parse, so an HTML or plain-text WAF page can never become a parse
+  // error (research Pitfall 2). On the public endpoint no token is sent, so a 403 is an IP block.
+  if (res.status === 403 && endpoint.forbidden === 'ip-block') {
+    throw new IpBlockedError(IP_BLOCK_COOLDOWN_SECONDS);
+  }
+  if (res.status === 429) {
+    throw new RateLimitedError(
+      parseRetryAfter(res.headers.get('retry-after'), endpoint.minIntervalSeconds),
+    );
   }
   if (!res.ok) throw new UpstreamError(res.status >= 500 ? 'server' : 'status', res.status);
   try {
