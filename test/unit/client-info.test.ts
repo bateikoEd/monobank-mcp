@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatClientInfoText } from '../../src/domain/client-info.js';
 import {
   AuthError,
   IpBlockedError,
+  MalformedResponseError,
   RateLimitedError,
   UpstreamError,
   toToolError,
 } from '../../src/errors.js';
+import { DOCUMENTED_LIMITS } from '../../src/limits.js';
 import { MonobankClient } from '../../src/monobank/client.js';
+import { ENDPOINTS } from '../../src/monobank/endpoints.js';
 import {
   createFetchStub,
   jsonResponse,
@@ -229,7 +234,108 @@ describe('429', () => {
   });
 });
 
+describe('stale', () => {
+  it('serves a labelled stale value for a 503, then for the local window, without a fetch', async () => {
+    const { client, stub, info } = setup([ok(), unavailable()]);
+    await client.getClientInfo();
+    advance(60);
+    expect(await client.getClientInfo()).toMatchObject({
+      stale: true,
+      reason: 'unavailable',
+      ageSeconds: 60,
+      retryAfterSeconds: undefined,
+    });
+    expect(stub.calls).toHaveLength(2);
+    expect(info).toHaveBeenCalledWith('serving stale client info (reason unavailable, age 60 s)');
+
+    advance(1);
+    expect(await client.getClientInfo()).toMatchObject({
+      stale: true,
+      reason: 'limited-locally',
+      ageSeconds: 61,
+      retryAfterSeconds: 59,
+    });
+    expect(stub.calls).toHaveLength(2);
+  });
+
+  it('labels a 429, an IP block and a network failure', async () => {
+    const cases: [StubReply, object][] = [
+      [tooMany('30'), { reason: 'rate-limited', retryAfterSeconds: 30 }],
+      [forbiddenHtml(), { reason: 'ip-blocked', retryAfterSeconds: 86_400 }],
+      [new TypeError('fetch failed'), { reason: 'unavailable', retryAfterSeconds: undefined }],
+    ];
+    for (const [reply, expected] of cases) {
+      const { client } = setup([ok(), reply]);
+      await client.getClientInfo();
+      advance(60);
+      expect(await client.getClientInfo()).toMatchObject({ stale: true, ...expected });
+      vi.setSystemTime(T0);
+    }
+  });
+
+  it('never serves stale data for a malformed response or a rejected token', async () => {
+    const { client, stub } = setup([ok(), textResponse('<html>not json</html>', 200)]);
+    await client.getClientInfo();
+    advance(60);
+    await expect(client.getClientInfo()).rejects.toBeInstanceOf(MalformedResponseError);
+    expect(stub.calls).toHaveLength(2);
+
+    const rejected = setup([ok(), forbiddenJson()]);
+    vi.setSystemTime(T0);
+    await rejected.client.getClientInfo();
+    advance(60);
+    await expect(rejected.client.getClientInfo()).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it('stops serving stale data at 900 seconds', async () => {
+    const young = setup([ok(), unavailable()]);
+    await young.client.getClientInfo();
+    advance(899);
+    expect(await young.client.getClientInfo()).toMatchObject({ stale: true, ageSeconds: 899 });
+
+    vi.setSystemTime(T0);
+    const old = setup([ok(), unavailable()]);
+    await old.client.getClientInfo();
+    advance(900);
+    await expect(old.client.getClientInfo()).rejects.toBeInstanceOf(UpstreamError);
+  });
+
+  it('never writes a stale value back to the cache', async () => {
+    const { client, stub } = setup([ok(), unavailable(), ok()]);
+    await client.getClientInfo();
+    advance(60);
+    expect((await client.getClientInfo()).stale).toBe(true);
+    advance(60);
+    expect(await client.getClientInfo()).toMatchObject({ stale: false, ageSeconds: 0 });
+    expect(stub.calls).toHaveLength(3);
+  });
+
+  it('renders a stale result with the STALE prefix', async () => {
+    const { client } = setup([ok(), unavailable()]);
+    await client.getClientInfo();
+    advance(60);
+    const result = await client.getClientInfo();
+    const text = formatClientInfoText(result, { refreshRequested: false, minIntervalSeconds: 60 });
+    expect(text.startsWith('STALE:')).toBe(true);
+    expect(text).toContain('fetched 60 s ago');
+  });
+});
+
+describe('limits', () => {
+  it('keeps the cache TTL equal to the limiter interval and the documented limit', () => {
+    expect(ENDPOINTS.clientInfo.ttlSeconds).toBe(ENDPOINTS.clientInfo.minIntervalSeconds);
+    expect(ENDPOINTS.clientInfo.minIntervalSeconds).toBe(DOCUMENTED_LIMITS.clientInfo.perSeconds);
+    expect(ENDPOINTS.clientInfo.staleMaxSeconds).toBe(900);
+  });
+});
+
 describe('token safety', () => {
+  it('keeps the token out of JSON.stringify and util.inspect of the client', () => {
+    const { client } = setup([]);
+    expect(JSON.stringify(client)).not.toContain(CANARY);
+    expect(inspect(client, { depth: 5 })).not.toContain(CANARY);
+  });
+
   it('never puts the canary or a body marker in an error text or a log line', async () => {
     const marker = 'BODY-MARKER-ECHO';
     const echo = (status: number): Response =>
