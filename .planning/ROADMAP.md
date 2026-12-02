@@ -36,10 +36,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Plans:
 - [ ] 01-01-PLAN.md — Scaffold (gitignore, ESM package, two tsconfigs, ESLint/Prettier/vitest) behind a blocking-human package-legitimacy gate
-- [ ] 01-02-PLAN.md — Tracer: dist/index.js handshakes and lists get_client_info through config, logger, SDK seam, defineTool and errors; e2e in both protocol eras
-- [ ] 01-03-PLAN.md — Real-client spike: Inspector and Claude Code automated, Claude Desktop human check; SPIKE.md verdict, Key Decisions, SDK 1.x fallback on failure
+- [ ] 01-02-PLAN.md — Tracer in two halves (SDK-free foundation, then server path): dist/index.js handshakes and lists get_client_info; e2e in both protocol eras
+- [ ] 01-03-PLAN.md — Real-client spike: Inspector and Claude Code automated, human Claude Code session and Claude Desktop checks; SPIKE.md result lines and verdict, Key Decisions, SDK 1.x fallback on failure
 - [ ] 01-04-PLAN.md — Token-safety hardening (TDD): X-Token redaction, token normalization and Config masking, fatal handlers, stdin-end shutdown
-- [ ] 01-05-PLAN.md — Proof suite: raw stdout JSON-RPC with negative control, stdin close, no-token path, canary across all channels
+- [ ] 01-05-PLAN.md — Proof suite: raw stdout JSON-RPC with negative control, stdin close, no-token path, canary across all channels; human Claude Desktop re-check on the final build
 
 ### Phase 2: Currency Rates End to End
 **Goal**: A user can ask Claude for current Monobank currency rates, without a token, and get readable and cached results with safe error handling
