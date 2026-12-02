@@ -112,7 +112,7 @@ Plans:
   3. User who receives exactly 500 items sees `truncated`/`hasMore` set and a `nextTo` cursor, and following it returns older transactions with no duplicate ids
   4. User who repeats the same statement request within the cache window gets the cached answer, and a different request inside the 60-second window fails fast with `retryAfterSeconds`
   5. User sees counterparty names, descriptions and comments with control and bidi characters stripped and length capped, so hostile text cannot smuggle instructions to the model
-**Plans**: 6/8 plans executed
+**Plans**: 7/8 plans executed
 
 Plans:
 **Wave 1**
@@ -126,7 +126,7 @@ Plans:
 - [x] 04-06-PLAN.md — Client loader: now-sentinel cache key, fail-fast statement limiter and serialization, cooldown on both buckets, 500-item cursor and boundary de-duplication, 400 remap, stale rules, currency and account-id memos
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 04-07-PLAN.md — get_statement tool wired end to end: ordered checks with nothing spent on invalid input, ToolDeps.statements and now, description and instructions (D-21)
+- [x] 04-07-PLAN.md — get_statement tool wired end to end: ordered checks with nothing spent on invalid input, ToolDeps.statements and now, description and instructions (D-21)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 04-08-PLAN.md — Stdio e2e on the loopback fake (cache, limiter, cursor flow across processes, canary and hostile text on every path) and the optional 04-LIVE-VERIFICATION.md checklist
@@ -166,6 +166,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Walking Skeleton and Handshake | 5/5 | Complete    | 2026-12-02 |
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
-| 4. Statements | 6/8 | In Progress | - |
+| 4. Statements | 7/8 | In Progress | - |
 | 5. Hardening and CI Gate | 0/TBD | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |
