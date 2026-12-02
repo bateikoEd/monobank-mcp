@@ -44,7 +44,7 @@
 
 ### Testing
 
-- [x] **TEST-01**: Unit tests cover the domain and client layers using injected `fetch` and clock
+- [ ] **TEST-01**: Unit tests cover the domain and client layers using injected `fetch` and clock
 - [x] **TEST-02**: An end-to-end test spawns the built server over stdio and checks stdout is clean JSON-RPC
 - [ ] **TEST-03**: Fixtures cover normal, 500-item, foreign-currency, hold, jar, credit-card, hostile-text, 429, 403 and malformed responses
 - [ ] **TEST-04**: A MCP Inspector CLI smoke test runs in CI without a token
@@ -104,7 +104,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RELI-02 | Phase 2 | Pending |
 | RELI-03 | Phase 2 | Pending |
 | RELI-04 | Phase 2 | Pending |
-| TEST-01 | Phase 2 | Complete |
+| TEST-01 | Phase 2 | Pending |
 | TOOL-02 | Phase 3 | Pending |
 | TOOL-05 | Phase 3 | Pending |
 | NORM-01 | Phase 3 | Pending |
