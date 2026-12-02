@@ -1,0 +1,29 @@
+import { McpServer } from '@modelcontextprotocol/server';
+import { DOCUMENTED_LIMITS } from './limits.js';
+import { getClientInfo } from './tools/get-client-info.js';
+import type { ToolDeps } from './tools/define-tool.js';
+import { registerTool } from './tools/register.js';
+
+// SDK seam #2 (D-02).
+export const SERVER_NAME = 'monobank-mcp';
+// Must equal package.json "version"; the e2e test enforces this.
+export const SERVER_VERSION = '0.0.0';
+
+const { clientInfo, statement } = DOCUMENTED_LIMITS;
+
+export const INSTRUCTIONS = [
+  "Read-only access to the user's own Monobank data via the Monobank Personal API. This server cannot move money.",
+  'Token-requiring tools need the MONOBANK_TOKEN environment variable. If a tool says it is missing, tell the user how to set it. Never ask the user to paste the token into chat.',
+  `Documented Monobank limits: client info allows ${String(clientInfo.requests)} request per ${String(clientInfo.perSeconds)} seconds and statements allow ${String(statement.requests)} request per ${String(statement.perSeconds)} seconds; currency rates are public and cached.`,
+  'If a tool returns a rate-limit error with retryAfterSeconds, wait that long or answer from earlier results. Do not retry in a loop.',
+].join('\n');
+
+// Side-effect free: serveStdio may call this for a discarded discovery probe.
+export function createServer(deps: ToolDeps): McpServer {
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { instructions: INSTRUCTIONS },
+  );
+  registerTool(server, getClientInfo, deps);
+  return server;
+}
