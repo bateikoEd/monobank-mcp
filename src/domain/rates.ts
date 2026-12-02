@@ -2,7 +2,7 @@
 // Type-only imports keep this module free of the client's runtime code.
 import type { RatesResult } from '../monobank/client.js';
 import type { Rate } from '../monobank/schemas.js';
-import { describeCurrency } from './currency.js';
+import { describeCurrency, findCurrencyByAlpha } from './currency.js';
 
 export interface PairRequest {
   readonly base: number;
@@ -46,6 +46,76 @@ export function selectRates(
     else found.push(match);
   }
   return { found, notFound };
+}
+
+export type PairQuery =
+  | { readonly kind: 'default' }
+  | { readonly kind: 'all' }
+  | {
+      readonly kind: 'list';
+      readonly requests: readonly PairRequest[];
+      readonly invalid: readonly string[];
+    };
+
+const UAH = 980;
+const MAX_ECHO_LENGTH = 16;
+const MAX_ECHOES = 10;
+
+// T-02-11: model-written text is echoed back only as upper-case letters, digits and pair
+// separators, so nothing markup-like or instruction-like survives.
+function echoToken(token: string): string {
+  const safe = token.replace(/[^A-Z0-9/\-_]/g, '').slice(0, MAX_ECHO_LENGTH);
+  return safe === '' ? '?' : safe;
+}
+
+// One side of a pair: three letters (ISO alpha) or three digits (ISO numeric). Else undefined.
+function parseCurrencyPart(part: string): number | undefined {
+  if (/^[A-Z]{3}$/.test(part)) return findCurrencyByAlpha(part)?.numeric;
+  if (/^\d{3}$/.test(part)) return Number(part);
+  return undefined;
+}
+
+function parseToken(token: string): PairRequest | undefined {
+  const parts = token.split(/[/\-_]/);
+  if (parts.length === 1) {
+    const base = parseCurrencyPart(parts[0] ?? '');
+    return base === undefined ? undefined : { base, quote: UAH };
+  }
+  if (parts.length === 2) {
+    const base = parseCurrencyPart(parts[0] ?? '');
+    const quote = parseCurrencyPart(parts[1] ?? '');
+    return base === undefined || quote === undefined ? undefined : { base, quote };
+  }
+  return undefined;
+}
+
+// D-01: never throws. Entries may hold several comma, semicolon or space separated tokens.
+export function parsePairRequests(pairs: readonly string[] | undefined): PairQuery {
+  const tokens = (pairs ?? [])
+    .flatMap((entry) => entry.toUpperCase().split(/[,;\s]+/))
+    .filter((token) => token !== '');
+  if (tokens.length === 0) return { kind: 'default' };
+  if (tokens.includes('ALL')) return { kind: 'all' };
+
+  const requests: PairRequest[] = [];
+  const invalid: string[] = [];
+  for (const token of tokens) {
+    const request = parseToken(token);
+    if (request === undefined) {
+      const echo = echoToken(token);
+      if (invalid.length < MAX_ECHOES && !invalid.includes(echo)) invalid.push(echo);
+    } else if (!requests.some((r) => r.base === request.base && r.quote === request.quote)) {
+      requests.push(request);
+    }
+  }
+  return { kind: 'list', requests, invalid };
+}
+
+export function selectForQuery(rates: readonly Rate[], query: PairQuery): RateSelection {
+  if (query.kind === 'default') return selectRates(rates, DEFAULT_PAIRS);
+  if (query.kind === 'all') return { found: rates, notFound: [] };
+  const selection = selectRates(rates, query.requests);
+  return { found: selection.found, notFound: [...selection.notFound, ...query.invalid] };
 }
 
 const STALE_PHRASES = {

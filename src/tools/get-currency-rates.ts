@@ -1,5 +1,5 @@
 import * as z from 'zod/v4';
-import { DEFAULT_PAIRS, formatRatesText, selectRates } from '../domain/rates.js';
+import { formatRatesText, parsePairRequests, selectForQuery } from '../domain/rates.js';
 import { defineTool } from './define-tool.js';
 
 // D-01: the name and the `pairs` shape are a published contract from Phase 6. Only bounds that
@@ -24,8 +24,10 @@ export const getCurrencyRates = defineTool({
       ),
   }),
   // D-04: never checks deps.token. Client errors propagate to the defineTool catch-all.
-  async run(_args, deps) {
+  async run(args, deps) {
+    const query = parsePairRequests(args.pairs);
+    // Fetched even when every entry is invalid, so the available pairs can be listed (D-02).
     const result = await deps.rates.getRates();
-    return formatRatesText(result, selectRates(result.rates, DEFAULT_PAIRS));
+    return formatRatesText(result, selectForQuery(result.rates, query));
   },
 });
