@@ -5,8 +5,17 @@ import {
   ConfigError,
   EnvValidationError,
   INTERNAL_ERROR_TEXT,
+  IpBlockedError,
+  MALFORMED_RESPONSE_TEXT,
+  MalformedResponseError,
+  RateLimitedError,
+  UpstreamError,
   toToolError,
 } from '../../src/errors.js';
+import { MonobankClient } from '../../src/monobank/client.js';
+import { toToolHandler } from '../../src/tools/define-tool.js';
+import { getCurrencyRates } from '../../src/tools/get-currency-rates.js';
+import { createFetchStub, textResponse, type StubReply } from '../helpers/fetch-stub.js';
 
 describe('static error text contract (D-06, D-07)', () => {
   it('CONFIG_ERROR_TEXT tells the user how to set the token and not to paste it in chat', () => {
@@ -37,5 +46,94 @@ describe('static error text contract (D-06, D-07)', () => {
     expect(new EnvValidationError(['MONOBANK_API_BASE_URL']).message).toContain(
       'MONOBANK_API_BASE_URL',
     );
+  });
+});
+
+describe('upstream error texts', () => {
+  it('maps every upstream class to a fixed text', () => {
+    expect(toToolError(new MalformedResponseError())).toBe(MALFORMED_RESPONSE_TEXT);
+    expect(toToolError(new UpstreamError('network'))).toContain('could not be reached');
+    expect(toToolError(new UpstreamError('server', 503))).toContain('HTTP 503');
+    expect(toToolError(new UpstreamError('status', 404))).toContain('HTTP 404');
+    expect(toToolError(new RateLimitedError(42))).toContain('HTTP 429');
+    expect(toToolError(new IpBlockedError(86_400))).toContain('HTTP 403');
+  });
+
+  it('RateLimitedError states the seconds to wait', () => {
+    expect(toToolError(new RateLimitedError(42))).toContain('retryAfterSeconds: 42');
+  });
+
+  it('IpBlockedError states the local cooldown and makes no claim about the block duration', () => {
+    const text = toToolError(new IpBlockedError(86_400));
+    expect(text).toContain('86400');
+    expect(text).toContain('retryAfterSeconds: 86400');
+    expect(text).not.toContain('day');
+  });
+
+  it('never echoes an error message, whatever it was overwritten with', () => {
+    const errors = [
+      new RateLimitedError(42),
+      new IpBlockedError(86_400),
+      new UpstreamError('server', 500),
+      new MalformedResponseError(),
+    ];
+    for (const err of errors) {
+      const canary = `canary-${randomUUID()}`;
+      err.message = canary;
+      expect(toToolError(err)).not.toContain(canary);
+    }
+  });
+});
+
+describe('through the tool handler', () => {
+  function handlerFor(reply: StubReply) {
+    const stub = createFetchStub([reply]);
+    const client = new MonobankClient({
+      fetch: stub.fetch,
+      now: () => 0,
+      baseUrl: 'http://monobank.test',
+      timeoutMs: 1000,
+      userAgent: 'monobank-mcp/test',
+      logger: { info: () => undefined, warn: () => undefined },
+    });
+    const handler = toToolHandler(getCurrencyRates, {
+      token: undefined,
+      logError: () => undefined,
+      rates: client,
+    });
+    return { handler, stub };
+  }
+
+  it('reports a 429 with Retry-After 42 and never the body', async () => {
+    const { handler, stub } = handlerFor(
+      textResponse('HOSTILE-BODY-MARKER', 429, { 'retry-after': '42' }),
+    );
+    const result = await handler({});
+    expect(result.isError).toBe(true);
+    const text = result.content[0]?.text ?? '';
+    expect(text).toContain('HTTP 429');
+    expect(text).toContain('retryAfterSeconds: 42');
+    expect(text).not.toContain('HOSTILE-BODY-MARKER');
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it('falls back to 300 seconds when there is no Retry-After header', async () => {
+    const { handler } = handlerFor(textResponse('HOSTILE-BODY-MARKER', 429));
+    const result = await handler({});
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('retryAfterSeconds: 300');
+  });
+
+  it('reports a 403 HTML page as an IP block without any of the page', async () => {
+    const { handler } = handlerFor(
+      textResponse('<html><head><title>403 Forbidden</title></head></html>', 403),
+    );
+    const result = await handler({});
+    expect(result.isError).toBe(true);
+    const text = result.content[0]?.text ?? '';
+    expect(text).toContain('HTTP 403');
+    expect(text).toContain('retryAfterSeconds: 86400');
+    expect(text).not.toContain('<title>');
+    expect(text).not.toContain('Forbidden');
   });
 });

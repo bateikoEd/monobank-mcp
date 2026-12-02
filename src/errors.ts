@@ -47,6 +47,30 @@ export class UpstreamError extends Error {
   }
 }
 
+// D-11: Monobank answered 429. `retryAfterSeconds` is a number our own code derived and clamped
+// (never the raw header text). The message is constant; toToolError builds the model-facing text.
+export class RateLimitedError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super('Monobank rate limit.');
+    this.name = 'RateLimitedError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+// D-12: Monobank answered 403 on the public endpoint, which signals an IP block. The seconds are
+// the locally configured cooldown, not a claim about how long Monobank's block lasts.
+export class IpBlockedError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super('Monobank IP block.');
+    this.name = 'IpBlockedError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export class MalformedResponseError extends Error {
   constructor() {
     super('Malformed Monobank response.');
@@ -73,6 +97,21 @@ export function toToolError(err: unknown): string {
     return `${err.tool} is not implemented yet in this build. Nothing was requested from Monobank.`;
   }
   if (err instanceof MalformedResponseError) return MALFORMED_RESPONSE_TEXT;
+  if (err instanceof RateLimitedError) {
+    return (
+      'Monobank is rate limiting requests (HTTP 429). ' +
+      `retryAfterSeconds: ${String(err.retryAfterSeconds)}. ` +
+      'Do not call this tool again before then and never in a loop; tell the user or answer from earlier results.'
+    );
+  }
+  if (err instanceof IpBlockedError) {
+    const seconds = String(err.retryAfterSeconds);
+    return (
+      "Monobank has blocked requests from this machine's IP address (HTTP 403). " +
+      `This server will not call Monobank again for ${seconds} seconds (retryAfterSeconds: ${seconds}). ` +
+      'Do not retry; tell the user.'
+    );
+  }
   if (err instanceof UpstreamError) {
     const status = String(err.status);
     if (err.kind === 'network') {

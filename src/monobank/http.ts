@@ -1,5 +1,10 @@
-import { MalformedResponseError, UpstreamError } from '../errors.js';
-import type { Endpoint } from './endpoints.js';
+import {
+  IpBlockedError,
+  MalformedResponseError,
+  RateLimitedError,
+  UpstreamError,
+} from '../errors.js';
+import { IP_BLOCK_COOLDOWN_SECONDS, MAX_BODY_BYTES, type Endpoint } from './endpoints.js';
 
 // D-08: no token field. The public endpoint never carries the personal-token header (D-04, T-02-04).
 export interface HttpDeps {
@@ -14,11 +19,50 @@ export function joinUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${path}`;
 }
 
+const RETRY_AFTER_MIN_SECONDS = 1;
+const RETRY_AFTER_MAX_SECONDS = 3600;
+
+// D-11, T-02-15: a Retry-After is used only when it is one to six ASCII digits. An HTTP date, a
+// negative number, junk or a huge value falls back to the endpoint interval, and the result is
+// clamped so a hostile header can neither set a day-long wait nor a zero-second hot loop. The
+// header text itself is never echoed anywhere.
+export function parseRetryAfter(header: string | null, fallbackSeconds: number): number {
+  const trimmed = header?.trim() ?? '';
+  const seconds = /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : fallbackSeconds;
+  return Math.min(RETRY_AFTER_MAX_SECONDS, Math.max(RETRY_AFTER_MIN_SECONDS, seconds));
+}
+
+interface BodyRead {
+  readonly text: string;
+  readonly truncated: boolean;
+}
+
+// D-09 refinement, T-02-14: read at most MAX_BODY_BYTES. Once the total passes the cap the stream
+// is cancelled and the body is reported as truncated, so a hostile endpoint cannot make the
+// server buffer an unbounded body. The caller's abort timeout still covers every read.
+async function readCappedText(res: Response): Promise<BodyRead> {
+  if (res.body === null) return { text: '', truncated: false };
+  const reader: ReadableStreamDefaultReader<Uint8Array> = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return { text: '', truncated: true };
+    }
+    chunks.push(value);
+  }
+  return { text: Buffer.concat(chunks).toString('utf8'), truncated: false };
+}
+
 // D-09: text first, status code before any parse, one attempt, no retry, no sleep (RELI-03).
 // Upstream bodies and caught errors are never read into a message (T-02-05).
 export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unknown> {
   let res: Response;
-  let text: string;
+  let body: BodyRead;
   try {
     res = await deps.fetch(joinUrl(deps.baseUrl, endpoint.path), {
       method: 'GET',
@@ -28,13 +72,24 @@ export async function getJson(deps: HttpDeps, endpoint: Endpoint): Promise<unkno
       signal: AbortSignal.timeout(deps.timeoutMs),
     });
     // The body read is covered by the same timeout signal.
-    text = await res.text();
+    body = await readCappedText(res);
   } catch {
     throw new UpstreamError('network');
   }
+  // Status decides before any parse, so an HTML or plain-text WAF page can never become a parse
+  // error (research Pitfall 2). On the public endpoint no token is sent, so a 403 is an IP block.
+  if (res.status === 403 && endpoint.forbidden === 'ip-block') {
+    throw new IpBlockedError(IP_BLOCK_COOLDOWN_SECONDS);
+  }
+  if (res.status === 429) {
+    throw new RateLimitedError(
+      parseRetryAfter(res.headers.get('retry-after'), endpoint.minIntervalSeconds),
+    );
+  }
   if (!res.ok) throw new UpstreamError(res.status >= 500 ? 'server' : 'status', res.status);
+  if (body.truncated) throw new MalformedResponseError();
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(body.text) as unknown;
   } catch {
     throw new MalformedResponseError();
   }
