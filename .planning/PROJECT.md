@@ -16,7 +16,7 @@ Claude can securely and reliably read a user's Monobank data through well-design
 
 ### Active
 
-- [ ] MCP server over stdio built on the official `@modelcontextprotocol/sdk`
+- [ ] MCP server over stdio built on the official MCP TypeScript SDK (v2 first, v1 fallback)
 - [ ] Tool: get client info (accounts, jars) from `/personal/client-info`
 - [ ] Tool: get account statement for a date range from `/personal/statement/{account}/{from}/{to}`
 - [ ] Tool: get currency rates from `/bank/currency`
@@ -57,6 +57,9 @@ Claude can securely and reliably read a user's Monobank data through well-design
 | TypeScript + official SDK | Best-supported MCP path, npx distribution | — Pending |
 | stdio transport | Token stays local, works with Claude Desktop and Claude Code | — Pending |
 | Open-source publish | User goal; shapes packaging, CI and docs | — Pending |
+| Start without token; token tools return actionable error | Avoids Claude Desktop's opaque "Server disconnected"; rates still work | — Pending |
+| Publish as `@bateikoed/monobank-mcp` (bin `monobank-mcp`) | Unscoped `monobank-mcp` is taken on npm | — Pending |
+| SDK: try v2 (`@modelcontextprotocol/server`), fall back to v1 | Decided by Phase 1 handshake spike with real clients | — Pending |
 
 ## Evolution
 

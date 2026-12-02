@@ -92,13 +92,44 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmapper) | | Pending |
+| FOUND-01 | Phase 1 | Pending |
+| FOUND-02 | Phase 1 | Pending |
+| FOUND-03 | Phase 1 | Pending |
+| FOUND-04 | Phase 1 | Pending |
+| FOUND-05 | Phase 1 | Pending |
+| SEC-01 | Phase 1 | Pending |
+| TEST-02 | Phase 1 | Pending |
+| TOOL-01 | Phase 2 | Pending |
+| NORM-02 | Phase 2 | Pending |
+| RELI-02 | Phase 2 | Pending |
+| RELI-03 | Phase 2 | Pending |
+| RELI-04 | Phase 2 | Pending |
+| TEST-01 | Phase 2 | Pending |
+| TOOL-02 | Phase 3 | Pending |
+| TOOL-05 | Phase 3 | Pending |
+| NORM-01 | Phase 3 | Pending |
+| NORM-04 | Phase 3 | Pending |
+| RELI-01 | Phase 3 | Pending |
+| SEC-02 | Phase 3 | Pending |
+| TOOL-03 | Phase 4 | Pending |
+| TOOL-04 | Phase 4 | Pending |
+| NORM-03 | Phase 4 | Pending |
+| RELI-05 | Phase 4 | Pending |
+| SEC-03 | Phase 4 | Pending |
+| TEST-03 | Phase 5 | Pending |
+| TEST-04 | Phase 5 | Pending |
+| PKG-02 | Phase 5 | Pending |
+| PKG-01 | Phase 6 | Pending |
+| PKG-03 | Phase 6 | Pending |
+| PKG-04 | Phase 6 | Pending |
+| PKG-05 | Phase 6 | Pending |
+| PKG-06 | Phase 6 | Pending |
 
 **Coverage:**
 - v1 requirements: 32 total
-- Mapped to phases: 0
-- Unmapped: 32 ⚠️
+- Mapped to phases: 32
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-02*
-*Last updated: 2026-12-02 after initial definition*
+*Last updated: 2026-12-02 after roadmap creation (traceability filled)*

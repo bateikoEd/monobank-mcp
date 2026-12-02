@@ -1,0 +1,114 @@
+# Roadmap: monobank-mcp
+
+## Overview
+
+monobank-mcp goes from an empty repo to a published, read-only MCP server that lets Claude securely read a user's Monobank data. The journey is a series of vertical slices. First comes a walking skeleton that completes the real MCP handshake with Claude Desktop and Claude Code, and settles the SDK v2-vs-v1 question and the stdout/token discipline. Then each user-facing capability lands end to end, riskiest-to-simplest data last: public currency rates, then client info (accounts, jars) with net worth, then date-ranged statements with truncation and cursor handling. A hardening phase then locks in the failure-mode fixtures, the Inspector smoke test and CI. The final phase ships it as an open-source npm package with docs, automated releases and an MCP Registry listing.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Walking Skeleton and Handshake** - A stdio MCP server that handshakes with real Claude clients, keeps stdout clean and never leaks the token
+- [ ] **Phase 2: Currency Rates End to End** - Claude can read current Monobank rates with no token, through the HTTP, cache and error layers every later tool reuses
+- [ ] **Phase 3: Client Info and Net Worth** - Claude can read normalized accounts and jars and report total net worth in UAH, under a fail-fast rate limiter
+- [ ] **Phase 4: Statements** - Claude can read a validated date range of transactions, with pending flags, truncation, a continuation cursor and sanitized text
+- [ ] **Phase 5: Hardening and CI Gate** - The full tool surface is proven against failure fixtures and the Inspector smoke test, and CI gates every push
+- [ ] **Phase 6: Open-Source Release** - The package is published to npm, documented, auto-released and listed in the MCP Registry
+
+## Phase Details
+
+### Phase 1: Walking Skeleton and Handshake
+**Goal**: A user can add the server to Claude Desktop or Claude Code and see it connect, with stdio discipline and token safety proven before any real tool exists
+**Mode:** mvp
+**Depends on**: Nothing (first phase)
+**Requirements**: FOUND-01, FOUND-02, FOUND-03, FOUND-04, FOUND-05, SEC-01, TEST-02
+**Success Criteria** (what must be TRUE):
+  1. User can register the server in Claude Desktop and in Claude Code, and both complete the MCP handshake and list the stub tool (the SDK v2-or-v1 decision from the spike is recorded)
+  2. User can start the server and everything on stdout is valid JSON-RPC while all diagnostics go to stderr, proven by an automated test that spawns the built server
+  3. User can start the server without `MONOBANK_TOKEN` and it still connects, prints a warning to stderr, and a token-requiring tool returns an actionable configuration error that says how to set the token
+  4. User can run the server with a canary token and the canary never appears in stdout, stderr, logs or any error or tool output
+  5. User can inspect the server's `instructions` and tool listing and see rate-limit and prerequisite guidance, `readOnlyHint` annotations and zod input schemas with described fields
+**Plans**: TBD
+
+### Phase 2: Currency Rates End to End
+**Goal**: A user can ask Claude for current Monobank currency rates, without a token, and get readable and cached results with safe error handling
+**Mode:** mvp
+**Depends on**: Phase 1
+**Requirements**: TOOL-01, NORM-02, RELI-02, RELI-03, RELI-04, TEST-01
+**Success Criteria** (what must be TRUE):
+  1. User can ask for current rates with no token set and see each pair with alpha codes, currency names and buy, sell or cross values
+  2. User can filter rates by currency pair and get only that pair, and an unknown ISO 4217 code shows a fallback label instead of an error
+  3. User can ask for rates repeatedly within the cache window and no new upstream request is made, and concurrent asks share one in-flight request
+  4. User sees a clear static, actionable message for 429, 5xx, non-JSON and malformed upstream responses, with no raw upstream body or stack trace shown
+  5. User who hits a 403 IP block gets a local cooldown with no automatic retry, and later calls fail fast with how long to wait
+  6. Developer can run unit tests for the HTTP, cache and currency layers using an injected `fetch` and clock, with no network access
+**Plans**: TBD
+
+### Phase 3: Client Info and Net Worth
+**Goal**: A user can ask Claude about their accounts and jars and their total net worth in UAH, with exact money values and a limiter that protects the 1-per-60-seconds quota
+**Mode:** mvp
+**Depends on**: Phase 2
+**Requirements**: TOOL-02, TOOL-05, NORM-01, NORM-04, RELI-01, SEC-02
+**Success Criteria** (what must be TRUE):
+  1. User can fetch client info and see accounts and jars with balances as decimal strings plus minor units, currency codes, and no floating-point rounding artifacts
+  2. User never sees IBAN, masked PAN, `sendId`, `clientId`, TIN or `webHookUrl` in the output by default
+  3. User who calls client info again within 60 seconds gets the cached result, and a call that cannot be served from cache fails fast with `retryAfterSeconds` instead of waiting
+  4. User can ask for total net worth in UAH and see per-currency subtotals plus the converted total, with credit limits not counted as own funds and no statement request made
+  5. User sees balances grouped per currency and never summed across different currencies without an explicit conversion
+**Plans**: TBD
+
+### Phase 4: Statements
+**Goal**: A user can ask Claude for transactions on an account or jar over a date range and get trustworthy, complete-or-clearly-truncated results that are safe to read
+**Mode:** mvp
+**Depends on**: Phase 3
+**Requirements**: TOOL-03, TOOL-04, NORM-03, RELI-05, SEC-03
+**Success Criteria** (what must be TRUE):
+  1. User can request a statement for an account or jar with Kyiv-time ISO dates, and a range over 31 days + 1 hour is rejected with a clear message before any rate-limit slot is spent
+  2. User sees each transaction with a decimal amount, an ISO time, a currency code and an MCC description, and pending `hold` transactions are marked as pending
+  3. User who receives exactly 500 items sees `truncated`/`hasMore` set and a `nextTo` cursor, and following it returns older transactions with no duplicate ids
+  4. User who repeats the same statement request within the cache window gets the cached answer, and a different request inside the 60-second window fails fast with `retryAfterSeconds`
+  5. User sees counterparty names, descriptions and comments with control and bidi characters stripped and length capped, so hostile text cannot smuggle instructions to the model
+**Plans**: TBD
+
+### Phase 5: Hardening and CI Gate
+**Goal**: A maintainer can trust the whole tool surface, because every failure mode is covered by fixtures and every push gets a pass or fail verdict from CI
+**Mode:** mvp
+**Depends on**: Phase 4
+**Requirements**: TEST-03, TEST-04, PKG-02
+**Success Criteria** (what must be TRUE):
+  1. Maintainer can run the fixture suite, which covers normal, 500-item, foreign-currency, hold, jar, credit-card, hostile-text, 429, 403 and malformed responses, and see all tools behave correctly, with the canary token absent from every output
+  2. Maintainer can see the MCP Inspector CLI smoke test pass in CI with no token, listing every tool and returning an actionable configuration error for token-requiring ones
+  3. Maintainer sees GitHub Actions run lint, typecheck, test and build on every push and pull request, and a failing check blocks the green status
+  4. Maintainer sees CI pack the tarball, install it in a clean directory and start the `monobank-mcp` bin via `npx`, completing the handshake
+**Plans**: TBD
+
+### Phase 6: Open-Source Release
+**Goal**: Anyone can install monobank-mcp from npm with one config snippet, and the maintainer can ship new versions without manual publishing
+**Mode:** mvp
+**Depends on**: Phase 5
+**Requirements**: PKG-01, PKG-03, PKG-04, PKG-05, PKG-06
+**Success Criteria** (what must be TRUE):
+  1. User can run `npx @bateikoed/monobank-mcp` from the public npm registry and a Claude client completes the handshake with the `monobank-mcp` bin
+  2. User can follow the README to set up Claude Desktop and Claude Code, including the PATH workaround, the security notes and a troubleshooting section, with no other documentation
+  3. User can find LICENSE, SECURITY.md and CHANGELOG in the repository and in the published package
+  4. Maintainer can merge conventional commits and get a release-please release PR, and merging it publishes to npm through OIDC trusted publishing with no long-lived npm token
+  5. User can find the server in the official MCP Registry through its `server.json` and `mcpName`
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Walking Skeleton and Handshake | 0/TBD | Not started | - |
+| 2. Currency Rates End to End | 0/TBD | Not started | - |
+| 3. Client Info and Net Worth | 0/TBD | Not started | - |
+| 4. Statements | 0/TBD | Not started | - |
+| 5. Hardening and CI Gate | 0/TBD | Not started | - |
+| 6. Open-Source Release | 0/TBD | Not started | - |

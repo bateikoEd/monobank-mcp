@@ -1,0 +1,87 @@
+---
+gsd_state_version: '1.0'
+status: planning
+progress:
+  total_phases: 6
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
+# Project State
+
+## Project Reference
+
+See: .planning/PROJECT.md (updated 2026-12-02)
+
+**Core value:** Claude can securely and reliably read a user's Monobank data through well-designed MCP tools, with the personal token never leaving the user's machine.
+**Current focus:** Phase 1 - Walking Skeleton and Handshake
+
+## Current Position
+
+Phase: 1 of 6 (Walking Skeleton and Handshake)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-12-02 — Roadmap created (6 phases, 32/32 v1 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: - min
+- Total execution time: 0.0 hours
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+**Recent Trend:**
+- Last 5 plans: -
+- Trend: -
+
+*Updated after each plan completion*
+
+## Accumulated Context
+
+### Decisions
+
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- [Roadmap]: Net worth (TOOL-05) folded into Phase 3 with client-info, since it derives from client-info plus rates and needs no statement call
+- [Roadmap]: Tests attach where they first matter: TEST-02 in Phase 1 (stdout cleanliness), TEST-01 in Phase 2; the fixture matrix and CI gate land in Phase 5
+- [Roadmap]: SDK choice (v2 `@modelcontextprotocol/server` first, v1 fallback) is decided by the Phase 1 handshake spike; confine SDK imports to `index.ts`, `server.ts` and `tools/register.ts`
+- [Roadmap]: Missing-token policy is start-anyway (warn on stderr, token-gated tools return a config error); npm name is scoped `@bateikoed/monobank-mcp`
+
+### Pending Todos
+
+None yet.
+
+### Blockers/Concerns
+
+- [Phase 1]: SDK v2 `serveStdio` handshake is unverified against real Claude Desktop and Claude Code; fall back to v1 (`@modelcontextprotocol/sdk@^1.32.2`) if the spike fails
+- [Phase 1]: PROJECT.md names `@modelcontextprotocol/sdk` (v1); update it and record the missing-token and npm-scope decisions once the spike resolves
+- [Phase 2]: Verify live 429 and 403 bodies, `Retry-After`, and the `/bank/currency` interval; branch on status code, keep limits as data in `endpoints.ts`
+- [Phase 2]: Pick a permissive source and licence for ISO 4217 and MCC tables
+- [Phase 3]: Unknown whether the 60 s limit is per endpoint or shared across the token; make the budget configurable and verify credit-card `balance` and `creditLimit` semantics with real data
+- [Phase 4]: Verify `operationAmount` currency semantics, the 500-item cap behavior, and client output-size and timeout limits
+- [Phase 6]: Trusted-publisher bootstrap order (manual first publish, then OIDC) and `mcpName` casing need confirmation
+
+## Deferred Items
+
+Items acknowledged and deferred at milestone close, most recent first:
+
+| Category | Item | Status | Deferred At | Milestone |
+|----------|------|--------|-------------|-----------|
+| *(none)* | | | | |
+
+## Session Continuity
+
+Last session: 2026-12-02
+Stopped at: Roadmap created; ready to run /gsd-plan-phase 1
+Resume file: None
