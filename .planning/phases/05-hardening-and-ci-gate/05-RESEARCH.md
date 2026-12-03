@@ -566,18 +566,18 @@ function assertNoLeak(channels: readonly string[], opts: { canary: string; marke
 | A7 | A bare `npx monobank-mcp` with no local bin would fetch the unrelated registry package of that name | Pitfall 1 | Low: motivates `--no`, which is correct either way. (The package's existence comes from the stack research npm search, not re-checked; I deliberately did not run the bare form.) |
 | A8 | Node 24 ICU names or does not name `XAD`; unmeasured | Pitfall 6 | Low: a CI failure on `currency.test.ts` Node 24 leg, fixed by relaxing the test. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Exact Inspector pin vs. `^2` (D-05)**
+1. **Exact Inspector pin vs. `^2` (D-05)** (RESOLVED: decided at the blocking gate in plan 05-03 Task 1; default follows locked D-05 `^2`)
    - What we know: latest is 2.17.0, published 2026-11-27, and the package releases frequently; the CLI flag surface is large.
    - What's unclear: whether the user wants reproducibility (exact pin, bump on purpose) or auto-follow (`^2`).
    - Recommendation: one constant `INSPECTOR_SPEC = '@modelcontextprotocol/inspector@2.17.0'`, approved at the `checkpoint:human-verify` the SUS verdict already requires. If the user prefers `^2`, only that constant changes.
-2. **Does the GitHub repository exist and is `gh` authorised for it?**
+2. **Does the GitHub repository exist and is `gh` authorised for it?** (RESOLVED: end-of-phase human check in plan 05-05)
    - What we know: `origin` is `git@github.com:bateikoEd/monobank-mcp.git`; `gh repo view` returned "Could not resolve to a Repository" and the protection API returned 404.
    - What's unclear: whether the repo is not created yet, private without `gh` access, or named differently.
    - Recommendation: the phase cannot prove the workflow green locally. Treat the first push as an end-of-phase `checkpoint:human-verify` (config `human_verify_mode: end-of-phase`): confirm the `ci` check runs green on both Node legs, confirm the check name, then set branch protection. Validate YAML locally with `prettier --check`; `actionlint` is not installed here.
-3. **Run the Inspector smoke and pack-check in `npm test`?** D-18 says no (network). Keep them separate scripts; `scripts/smoke.mjs` and `pack-check.mjs` get a one-time negative control during execution (pass a temporary `--expected` JSON with an extra tool name, or point at `test/fixtures/not-json.mjs`, and confirm a non-zero exit with a specific message), recorded in the plan summary.
-4. **`HOME` for the Inspector child.** Using the real `HOME` leaves npm's cache warm and creates nothing under `~/.mcp-inspector` (observed). A throwaway `HOME` per run would isolate further but re-downloads Inspector each time. Recommendation: real `HOME` for smoke; a temp `npm_config_cache` only in pack-check (D-13).
+3. **Run the Inspector smoke and pack-check in `npm test`?** (RESOLVED: no; separate scripts with negative controls in 05-03 Task 3 and 05-04 Task 2) D-18 says no (network). Keep them separate scripts; `scripts/smoke.mjs` and `pack-check.mjs` get a one-time negative control during execution (pass a temporary `--expected` JSON with an extra tool name, or point at `test/fixtures/not-json.mjs`, and confirm a non-zero exit with a specific message), recorded in the plan summary.
+4. **`HOME` for the Inspector child.** (RESOLVED: real HOME for smoke, plan 05-03 Task 2) Using the real `HOME` leaves npm's cache warm and creates nothing under `~/.mcp-inspector` (observed). A throwaway `HOME` per run would isolate further but re-downloads Inspector each time. Recommendation: real `HOME` for smoke; a temp `npm_config_cache` only in pack-check (D-13).
 
 ## Environment Availability
 
