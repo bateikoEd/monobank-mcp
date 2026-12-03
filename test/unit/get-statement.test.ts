@@ -461,3 +461,33 @@ describe('tool text', () => {
     expect(INSTRUCTIONS).not.toContain('1 request per 300');
   });
 });
+
+describe('impossible ISO instants (T-04-02, F1)', () => {
+  const IMPOSSIBLE: [string, string, string][] = [
+    ['2026-02-30T00:00:00Z', '2026-03-15', 'The from value was not understood'],
+    ['2026-02-20', '2026-02-30T00:00:00+02:00', 'The to value was not understood'],
+    ['2026-04-20', '2026-04-31T10:00Z', 'The to value was not understood'],
+    ['2026-01-01T24:00:00Z', '2026-01-20', 'The from value was not understood'],
+  ];
+
+  it.each(IMPOSSIBLE)('from %s to %s is refused with zero requests', async (from, to, fragment) => {
+    const { handler, stub } = setup([statementReply()]);
+    const result = await handler({ account: UAH_ACCOUNT, from, to });
+    expect(result.isError).toBe(true);
+    const text = textOf(result);
+    expect(text).toContain(fragment);
+    expect(text).toContain('Nothing was sent to Monobank.');
+    expect(stub.calls).toHaveLength(0);
+  });
+
+  it('spends no 60 s slot: a valid call at the same instant is still served', async () => {
+    const { handler, statementCalls } = setup([statementReply()]);
+    for (const [from, to] of IMPOSSIBLE) {
+      const refused = await handler({ account: UAH_ACCOUNT, from, to });
+      expect(refused.isError).toBe(true);
+    }
+    const result = await handler(VALID);
+    expect(result.isError).toBeUndefined();
+    expect(statementCalls()).toHaveLength(1);
+  });
+});

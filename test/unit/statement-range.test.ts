@@ -101,6 +101,15 @@ describe('error kinds', () => {
     expect(planRange({ from, to }, DEC_NOW)).toEqual({ ok: false, kind });
   });
 
+  it.each<[string, string, RangeErrorKind]>([
+    ['2026-02-30T00:00:00Z', '2026-03-15', 'bad-from'],
+    ['2026-02-20', '2026-02-30T00:00:00+02:00', 'bad-to'],
+    ['2026-04-20', '2026-04-31T10:00Z', 'bad-to'],
+    ['2026-01-01T24:00:00Z', '2026-01-20', 'bad-from'],
+  ])('rejects the impossible ISO instant in from %s to %s as %s (F1)', (from, to, kind) => {
+    expect(planRange({ from, to }, DEC_NOW)).toEqual({ ok: false, kind });
+  });
+
   it('checks a future from before a reversed range, and a reversed range before the length', () => {
     expect(planRange({ from: '2026-12-05', to: '2026-12-01' }, DEC_NOW)).toEqual({
       ok: false,

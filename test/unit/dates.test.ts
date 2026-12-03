@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildFormatter,
   endOfKyivDay,
@@ -178,6 +178,41 @@ describe('rejected input', () => {
   ])('rejects %j for both edges', (input) => {
     expect(parseKyivInput(input, 'from')).toEqual({ ok: false });
     expect(parseKyivInput(input, 'to')).toEqual({ ok: false });
+  });
+});
+
+describe('rejected ISO instants (T-04-02, F1)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    '2026-02-30T00:00:00Z',
+    '2026-02-30T00:00:00+02:00',
+    '2026-04-31T10:00Z',
+    '2026-01-01T24:00:00Z',
+    '2027-02-29T12:00:00Z',
+  ])('rejects %j for both edges without calling Date.parse', (input) => {
+    const parse = vi.spyOn(Date, 'parse');
+    expect(parseKyivInput(input, 'from')).toEqual({ ok: false });
+    expect(parseKyivInput(input, 'to')).toEqual({ ok: false });
+    expect(parse).not.toHaveBeenCalled();
+  });
+});
+
+describe('valid ISO instants still parse (F1 regression)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['2028-02-29T12:00:00Z', 1835438400],
+    ['2024-02-29T23:59:59+02:00', 1709243999],
+    ['2026-12-31T23:59:59Z', 1798761599],
+  ])('%s parses to %i with one Date.parse call', (input, seconds) => {
+    const parse = vi.spyOn(Date, 'parse');
+    expect(parseKyivInput(input, 'from')).toEqual({ ok: true, seconds, rule: 'exact' });
+    expect(parse).toHaveBeenCalledTimes(1);
   });
 });
 

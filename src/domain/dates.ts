@@ -179,7 +179,19 @@ export function parseKyivInput(text: string, edge: 'from' | 'to'): ParsedInstant
     const r = kyivLocalToInstant({ y, mo, d, h, mi, s });
     return { ok: true, seconds: r.epochMs / 1000, rule: r.rule };
   }
-  if (INSTANT.test(t)) {
+  m = INSTANT.exec(t);
+  if (m !== null) {
+    // The date and time are validated on their own fields before Date.parse, because Date.parse
+    // rolls 02-30 and T24:00 into the next day (T-04-02, F1).
+    const [y, mo, d, h, mi] = [
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+      Number(m[4]),
+      Number(m[5]),
+    ] as const;
+    const s = m[6] === undefined ? 0 : Number(m[6]);
+    if (!validCalendar(y, mo, d, h, mi, s)) return { ok: false };
     const ms = Date.parse(t);
     if (Number.isNaN(ms)) return { ok: false };
     return { ok: true, seconds: Math.floor(ms / 1000), rule: 'exact' };
