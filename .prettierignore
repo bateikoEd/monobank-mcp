@@ -4,3 +4,6 @@ node_modules
 .planning
 .claude
 package-lock.json
+
+# GSD tooling runtime state
+.gsd/
