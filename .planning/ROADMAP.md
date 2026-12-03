@@ -145,15 +145,15 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 05-01-PLAN.md — Matrix tracer: manifest types, generic dist-over-stdio driver with uniform canary and content checks, live tool list vs expected-tools.json, rates and statement columns, completeness gate
+- [ ] 05-01-PLAN.md — Matrix tracer: manifest types, generic dist-over-stdio driver with uniform canary checks and rates column; D-17 gap audit and live tool list vs expected-tools.json; statement column with fixture-derived fragments and the completeness gate
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 05-02-PLAN.md — Client-info and net-worth columns (every upstream failure on both sources) and the strict gate: 4 tools, 31 covered, 9 N/A
-- [ ] 05-03-PLAN.md — scripts/smoke.mjs: Inspector CLI smoke with no token behind a blocking-human legitimacy gate (exact 2.17.0 pin), handshake, exact tool list, config error for every token tool
+- [ ] 05-03-PLAN.md — scripts/smoke.mjs: Inspector CLI smoke (`^2` per D-05) with no token behind a blocking-human legitimacy gate, handshake, exact tool list, config error for every token tool
 - [ ] 05-04-PLAN.md — scripts/pack-check.mjs: npm pack, clean install, `npx --no monobank-mcp` handshake, tarball content policy, group-kill timeouts and cleanup
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 05-05-PLAN.md — package.json smoke and pack-check scripts, ci.yml (Node 22/24 matrix, publint, aggregate `ci` job, least privilege), workflow guard test, end-of-phase human check of the first run and branch protection
+- [ ] 05-05-PLAN.md — package.json smoke and pack-check scripts, ci.yml (Node 22/24 matrix, publint, aggregate `ci` job, least privilege), ICU-robust currency test, workflow guard test, blocking end-of-phase checkpoint for the first run and branch protection
 
 ### Phase 6: Open-Source Release
 **Goal**: Anyone can install monobank-mcp from npm with one config snippet, and the maintainer can ship new versions without manual publishing
