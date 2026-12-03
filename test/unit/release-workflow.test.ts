@@ -29,6 +29,13 @@ const EXPRESSION_RULES: ExpressionRule[] = [
     keys: ['release_created'],
     parents: ['outputs'],
   },
+  // A job condition on the release-please output (written without the delimiters in this file).
+  { expr: /^needs\.release-please\.outputs\.release_created$/, keys: ['if'] },
+  // The login-action reads the actor and the built-in token; nothing else may see either.
+  { expr: /^github\.actor$/, keys: ['username'] },
+  { expr: /^secrets\.GITHUB_TOKEN$/, keys: ['password'] },
+  // The tag and label values computed in the meta step reach only the build step's inputs.
+  { expr: /^steps\.meta\.outputs\.(?:tags|version)$/, keys: ['tags', 'labels'] },
 ];
 
 function matchesRule(use: ExpressionUse, rule: ExpressionRule): boolean {
@@ -56,14 +63,61 @@ const FORBIDDEN = [
 
 const JOB_PERMISSIONS: Record<string, Record<string, string>> = {
   'release-please': { contents: 'write', 'pull-requests': 'write', issues: 'write' },
+  verify: { contents: 'read' },
+  'publish-npm': { contents: 'read', 'id-token': 'write' },
+  'publish-image': { contents: 'read', packages: 'write' },
 };
+
+// The verify job reruns the CI gate in this order, then packs and uploads the tarball to publish.
+const VERIFY_STEPS = [
+  'uses: actions/checkout',
+  'uses: actions/setup-node',
+  'run: npm ci',
+  'run: npm run typecheck',
+  'run: npm run lint',
+  'run: npm run format:check',
+  'run: npm test',
+  'run: npm run build',
+  'run: npx --yes publint@^0.3.25',
+  'run: npm run smoke',
+  'run: npm run pack-check',
+  'run: node scripts/container-check.mjs monobank-mcp:ci',
+  'run: node scripts/smoke.mjs -- docker run -i --rm monobank-mcp:ci',
+  'run: |',
+  'uses: actions/upload-artifact',
+];
+
+const PUBLISH_NPM_STEPS = [
+  'uses: actions/setup-node',
+  'uses: actions/download-artifact',
+  'run: |',
+  'run: npm publish --provenance --access public release-artifact/*.tgz',
+];
+
+const PUBLISH_IMAGE_STEPS = [
+  'uses: actions/checkout',
+  'uses: docker/setup-qemu-action',
+  'uses: docker/setup-buildx-action',
+  'uses: docker/login-action',
+  'run: |',
+  'uses: docker/build-push-action',
+];
 
 function occurrences(text: string, needle: string): number {
   return text.split(needle).length - 1;
 }
 
+// A job's lines without comment lines (the scanner's slice also holds the comment above the next job).
 function jobText(id: string): string {
-  return (scan.jobs[id]?.lines ?? []).join('\n');
+  return (scan.jobs[id]?.lines ?? []).filter((line) => !line.trim().startsWith('#')).join('\n');
+}
+
+/** The uses and run lines of a job in order, with an action reduced to its name (no SHA). */
+function stepsOf(id: string): string[] {
+  return (scan.jobs[id]?.lines ?? [])
+    .map((line) => line.trim().replace(/^- /, ''))
+    .filter((line) => /^(?:uses|run):/.test(line))
+    .map((line) => (line.startsWith('uses:') ? line.replace(/@.*$/, '') : line));
 }
 
 describe('release workflow', () => {
@@ -90,15 +144,125 @@ describe('release workflow', () => {
     }
   });
 
-  it('confines contents write to the release-please job', () => {
-    for (const [id, job] of Object.entries(scan.jobs)) {
-      const writes = Object.entries(job.permissions)
-        .filter(([, level]) => level === 'write')
-        .map(([scope]) => scope)
-        .sort();
-      if (id === 'release-please') expect(writes).toEqual(['contents', 'issues', 'pull-requests']);
-      else expect(writes, `job ${id}`).toEqual([]);
+  it('confines each write scope to the one job that needs it', () => {
+    const holders = (scope: string): string[] =>
+      Object.entries(scan.jobs)
+        .filter(([, job]) => job.permissions[scope] === 'write')
+        .map(([id]) => id);
+    expect(holders('contents')).toEqual(['release-please']);
+    expect(holders('pull-requests')).toEqual(['release-please']);
+    expect(holders('issues')).toEqual(['release-please']);
+    expect(holders('id-token')).toEqual(['publish-npm']);
+    expect(holders('packages')).toEqual(['publish-image']);
+    expect(occurrences(workflow, 'id-token: write')).toBe(1);
+    expect(occurrences(workflow, 'packages: write')).toBe(1);
+  });
+
+  it('has exactly the release-please, verify, publish-npm and publish-image jobs, each with a timeout', () => {
+    expect(Object.keys(scan.jobs)).toEqual(Object.keys(JOB_PERMISSIONS));
+    for (const id of Object.keys(scan.jobs)) {
+      expect(jobText(id), `job ${id}`).toMatch(/^ {4}runs-on: ubuntu-latest$/m);
     }
+  });
+
+  it('gates verify on a created release and both publish jobs on verify', () => {
+    expect(jobText('verify')).toMatch(/^ {4}needs: release-please$/m);
+    expect(jobText('verify')).toContain(
+      "    if: needs.release-please.outputs.release_created == 'true'",
+    );
+    expect(jobText('publish-npm')).toMatch(/^ {4}needs: verify$/m);
+    expect(jobText('publish-image')).toMatch(/^ {4}needs: \[verify, publish-npm\]$/m);
+    expect(jobText('publish-npm')).not.toMatch(/^ {4}if:/m);
+    expect(jobText('publish-image')).not.toMatch(/^ {4}if:/m);
+  });
+
+  it('verify reruns the full gate in order, then packs and uploads the tarball', () => {
+    expect(stepsOf('verify')).toEqual(VERIFY_STEPS);
+    const text = jobText('verify');
+    for (const needle of [
+      'persist-credentials: false',
+      'node-version: 24',
+      'check-latest: true',
+      'package-manager-cache: false',
+      'mkdir release-artifact',
+      'npm pack --pack-destination release-artifact',
+      'name: npm-tarball',
+      'path: release-artifact/*.tgz',
+      'if-no-files-found: error',
+      'retention-days: 1',
+    ]) {
+      expect(text, needle).toContain(needle);
+    }
+  });
+
+  it('publish-npm runs only npm: no checkout, install, script run or npx, and no registry input', () => {
+    expect(stepsOf('publish-npm')).toEqual(PUBLISH_NPM_STEPS);
+    const text = jobText('publish-npm');
+    for (const needle of [
+      'node-version: 24',
+      'check-latest: true',
+      'package-manager-cache: false',
+      'name: npm-tarball',
+      'path: release-artifact',
+      'npm --version',
+      'patch >= 1',
+    ]) {
+      expect(text, needle).toContain(needle);
+    }
+    for (const forbidden of ['checkout', 'npm ci', 'npm run', 'npx', 'cache:', 'registry']) {
+      expect(text.replaceAll('package-manager-cache', ''), forbidden).not.toContain(forbidden);
+    }
+    expect(occurrences(workflow, 'npm publish')).toBe(1);
+    expect(
+      occurrences(workflow, 'npm publish --provenance --access public release-artifact/*.tgz'),
+    ).toBe(1);
+  });
+
+  it('publish-image pushes the lowercase image for both platforms through the built-in token', () => {
+    expect(stepsOf('publish-image')).toEqual(PUBLISH_IMAGE_STEPS);
+    const text = jobText('publish-image');
+    for (const needle of [
+      'persist-credentials: false',
+      'registry: ghcr.io',
+      'context: .',
+      'platforms: linux/amd64,linux/arm64',
+      'push: true',
+      'provenance: false',
+      'sbom: false',
+      'org.opencontainers.image.version=',
+      'echo "ghcr.io/bateikoed/monobank-mcp:$VERSION"',
+      'echo "ghcr.io/bateikoed/monobank-mcp:$MINOR"',
+      'echo "ghcr.io/bateikoed/monobank-mcp:latest"',
+      'MINOR=${VERSION%.*}',
+      '>> "$GITHUB_OUTPUT"',
+    ]) {
+      expect(text, needle).toContain(needle);
+    }
+    // Every image reference is the lowercase literal, never an expression.
+    const references = workflow.match(/ghcr\.io\/[^\s"]+/g) ?? [];
+    expect(references.length).toBeGreaterThan(0);
+    for (const reference of references) {
+      expect(reference, reference).toMatch(/^ghcr\.io\/bateikoed\/monobank-mcp:|^ghcr\.io$/);
+    }
+  });
+
+  it('calls the Inspector (npm run smoke, scripts/smoke.mjs) and publint only in verify', () => {
+    for (const id of ['release-please', 'publish-npm', 'publish-image']) {
+      const text = jobText(id);
+      expect(text, id).not.toContain('npm run smoke');
+      expect(text, id).not.toContain('scripts/smoke.mjs');
+      expect(text, id).not.toContain('publint');
+      expect(text, id).not.toContain('npm ci');
+    }
+    expect(occurrences(workflow, 'npm run smoke')).toBe(1);
+    expect(occurrences(workflow, 'scripts/smoke.mjs')).toBe(1);
+  });
+
+  it('checks out with persist-credentials false, once in verify and once in publish-image', () => {
+    expect(occurrences(workflow, 'persist-credentials: false')).toBe(2);
+    expect(occurrences(workflow, 'actions/checkout@')).toBe(2);
+    expect(occurrences(workflow, 'package-manager-cache: false')).toBe(2);
+    expect(occurrences(workflow, 'actions/setup-node@')).toBe(2);
   });
 
   it('runs release-please from the pinned action with the config and manifest files', () => {
@@ -117,8 +281,12 @@ describe('release workflow', () => {
     // admin; the verify job gates publishing. A token input would mean one more long-lived secret.
     expect(jobText('release-please')).not.toMatch(/^\s*(?:- )?token:/m);
     expect(jobText('release-please')).not.toMatch(/^\s*(?:- )?(?:app-id|private-key):/m);
-    expect(workflow).not.toContain('secrets.');
     expect(workflow).not.toContain('vars.');
+    const secrets = scan.expressions.filter((use) => use.expr.includes('secrets.'));
+    expect(secrets.map((use) => `${use.job}: ${use.expr}`)).toEqual([
+      'publish-image: secrets.GITHUB_TOKEN',
+    ]);
+    expect(occurrences(workflow, 'secrets.')).toBe(1);
   });
 
   it('pins every action to a full commit SHA followed by a version comment', () => {
