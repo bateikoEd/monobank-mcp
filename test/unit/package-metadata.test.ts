@@ -15,6 +15,9 @@ const pkg = JSON.parse(read('package.json')) as {
   engines?: Record<string, string>;
 };
 
+// A non-space run, an at sign, then a domain with a dot.
+const EMAIL = /\S+@\S+\.\S+/;
+
 describe('package metadata', () => {
   it('declares the MIT license', () => {
     expect(pkg.license).toBe('MIT');
@@ -54,6 +57,50 @@ describe('package metadata', () => {
         'Permission is hereby granted, free of charge, to any person obtaining a copy',
       );
       expect(license).toContain('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND');
+    });
+  });
+
+  describe('SECURITY.md', () => {
+    const security = read('SECURITY.md');
+
+    it('points to GitHub private vulnerability reporting', () => {
+      expect(security).toContain(
+        'https://github.com/bateikoEd/monobank-mcp/security/advisories/new',
+      );
+    });
+
+    it('publishes no email address', () => {
+      expect(security).not.toMatch(EMAIL);
+    });
+
+    it('states the token model by naming MONOBANK_TOKEN', () => {
+      expect(security).toContain('MONOBANK_TOKEN');
+    });
+
+    it('makes no provenance claim about 0.1.0 (the manual first publish has none)', () => {
+      const offending = security
+        .split('\n')
+        .filter((line) => /provenance/i.test(line) && line.includes('0.1.0'));
+      expect(offending).toEqual([]);
+    });
+  });
+
+  describe('CHANGELOG.md', () => {
+    const changelog = read('CHANGELOG.md');
+    const versionHeadings = changelog.split('\n').filter((line) => /^##\s+v?[\d[]/.test(line));
+
+    it('starts with the Changelog title', () => {
+      expect(changelog.split('\n')[0]).toBe('# Changelog');
+    });
+
+    it('is seeded with exactly one version section, 0.1.0, for release-please to prepend to', () => {
+      expect(versionHeadings).toEqual(['## 0.1.0']);
+    });
+  });
+
+  describe('.prettierignore', () => {
+    it('leaves CHANGELOG.md to release-please', () => {
+      expect(read('.prettierignore').split('\n')).toContain('CHANGELOG.md');
     });
   });
 });

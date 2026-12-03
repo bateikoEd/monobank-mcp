@@ -5,5 +5,8 @@ node_modules
 .claude
 package-lock.json
 
+# release-please owns the changelog formatting
+CHANGELOG.md
+
 # GSD tooling runtime state
 .gsd/

@@ -6,7 +6,7 @@
 // at import.
 
 /** Paths that must be present. */
-export const REQUIRED = ['package.json', 'dist/index.js', 'LICENSE'];
+export const REQUIRED = ['package.json', 'dist/index.js', 'LICENSE', 'SECURITY.md', 'CHANGELOG.md'];
 
 /** Anchored patterns for every path that may be present. server.json is deliberately absent. */
 export const ALLOW = [
