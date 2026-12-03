@@ -525,7 +525,10 @@ describe('path validation before the limiter (F4)', () => {
 
   it.each<[string, StatementRequest]>([
     ['a malformed account id', { account: 'bad id!', fromSeconds: FROM, toSeconds: TO }],
-    ['a malformed account id on an open-ended range', { account: 'a/b', fromSeconds: FROM }],
+    [
+      'a malformed account id on an open-ended range',
+      { account: 'a/b', fromSeconds: FROM, toSeconds: undefined },
+    ],
     ['a negative second', { account: 'acc-1', fromSeconds: -1, toSeconds: TO }],
     ['a fractional second', { account: 'acc-1', fromSeconds: 1.5, toSeconds: TO }],
   ])(
