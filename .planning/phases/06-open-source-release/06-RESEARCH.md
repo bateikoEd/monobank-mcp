@@ -611,7 +611,7 @@ The nvm-style PATH workaround: absolute path to `npx` from `which npx` and `"env
 | A9 | Unrelated npm `mcp-publisher` package is not what the registry docs mean | Package audit | None (not used) |
 | A10 | `repository.url` casing must match `bateikoEd` exactly for provenance | Pattern 1 | Publish error 422 or 404 on first OIDC publish |
 
-## Open Questions
+## Open Questions (unresolved items are resolved by plan checkpoints: OQ4 in 06-09 Task 1, OQ5 in 06-06 Task 1, OQ6 in 06-07 Task 1, OQ7 and OQ8 in 06-02 Task 1)
 
 1. **mcpName case sensitivity (D-17)**
    - Answer: **RESOLVED.** Case-sensitive; use `io.github.bateikoEd/monobank-mcp` (Pattern 4, source-verified).

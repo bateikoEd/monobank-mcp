@@ -185,10 +185,10 @@ Plans:
 - [ ] 06-06-PLAN.md — Release-PR CI decision; release-please config and manifest with a bump simulation; SHA-pinned release.yml with read-only verify, OIDC-only publish-npm and multi-arch GHCR publish-image, locked by a guard test
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 06-07-PLAN.md — Runbook 1: history decision, pre-flight gate and gitleaks scan, user-run token search, v0.1.0 baseline release and merge-commit merge to master (still private)
+- [ ] 06-07-PLAN.md — Runbook 1: history decision plus dispositions for the D-14 review and uncommitted paths, clean-tree pre-flight gate and gitleaks scan, user-run token search, v0.1.0 baseline release on the gated tree and merge-commit merge to master (still private)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 06-08-PLAN.md — Runbook 2: repository public with private vulnerability reporting, manual 0.1.0 npm publish proven by a registry smoke, first automated release 0.1.1 through the trusted publisher with provenance and the first GHCR image
+- [ ] 06-08-PLAN.md — Runbook 2: repository public with private vulnerability reporting, manual 0.1.0 npm publish proven by a registry smoke and a Claude Code handshake, first automated release 0.1.1 (release PR file set checked before merge) through the trusted publisher with provenance and the first GHCR image
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 06-09-PLAN.md — Runbook 3: OIDC outcome decision, GHCR public and published-image checks, server.json sync and MCP Registry listing, branch protection requiring ci (closes the Phase 5 override)
