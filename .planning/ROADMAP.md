@@ -141,7 +141,19 @@ Plans:
   2. Maintainer can see the MCP Inspector CLI smoke test pass in CI with no token, listing every tool and returning an actionable configuration error for token-requiring ones
   3. Maintainer sees GitHub Actions run lint, typecheck, test and build on every push and pull request, and a failing check blocks the green status
   4. Maintainer sees CI pack the tarball, install it in a clean directory and start the `monobank-mcp` bin via `npx`, completing the handshake
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+**Wave 1**
+- [ ] 05-01-PLAN.md — Matrix tracer: manifest types, generic dist-over-stdio driver with uniform canary and content checks, live tool list vs expected-tools.json, rates and statement columns, completeness gate
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 05-02-PLAN.md — Client-info and net-worth columns (every upstream failure on both sources) and the strict gate: 4 tools, 31 covered, 9 N/A
+- [ ] 05-03-PLAN.md — scripts/smoke.mjs: Inspector CLI smoke with no token behind a blocking-human legitimacy gate (exact 2.17.0 pin), handshake, exact tool list, config error for every token tool
+- [ ] 05-04-PLAN.md — scripts/pack-check.mjs: npm pack, clean install, `npx --no monobank-mcp` handshake, tarball content policy, group-kill timeouts and cleanup
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 05-05-PLAN.md — package.json smoke and pack-check scripts, ci.yml (Node 22/24 matrix, publint, aggregate `ci` job, least privilege), workflow guard test, end-of-phase human check of the first run and branch protection
 
 ### Phase 6: Open-Source Release
 **Goal**: Anyone can install monobank-mcp from npm with one config snippet, and the maintainer can ship new versions without manual publishing
@@ -167,5 +179,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Currency Rates End to End | 5/5 | Complete    | 2026-12-02 |
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 8/8 | Complete    | 2026-12-03 |
-| 5. Hardening and CI Gate | 0/TBD | Not started | - |
+| 5. Hardening and CI Gate | 0/5 | Not started | - |
 | 6. Open-Source Release | 0/TBD | Not started | - |
