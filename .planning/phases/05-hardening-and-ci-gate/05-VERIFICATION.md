@@ -1,7 +1,11 @@
 ---
 phase: 05-hardening-and-ci-gate
 verified: 2026-12-03T15:55:00Z
-status: human_needed
+status: passed
+overrides:
+  - item: Branch protection requiring the ci check on master (plan 05-05 final truth)
+    decision: accepted and deferred to Phase 6 by the user on 2026-12-03 (close request)
+    reason: private repo on a free plan, GitHub API returns HTTP 403; enable when the repo is public
 score: 4/4 roadmap success criteria verified (plan-level branch-protection truth pending human action)
 covered_files:
   - ".github/workflows/ci.yml"

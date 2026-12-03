@@ -46,13 +46,13 @@
 
 - [x] **TEST-01**: Unit tests cover the domain and client layers using injected `fetch` and clock
 - [x] **TEST-02**: An end-to-end test spawns the built server over stdio and checks stdout is clean JSON-RPC
-- [ ] **TEST-03**: Fixtures cover normal, 500-item, foreign-currency, hold, jar, credit-card, hostile-text, 429, 403 and malformed responses
-- [ ] **TEST-04**: A MCP Inspector CLI smoke test runs in CI without a token
+- [x] **TEST-03**: Fixtures cover normal, 500-item, foreign-currency, hold, jar, credit-card, hostile-text, 429, 403 and malformed responses
+- [x] **TEST-04**: A MCP Inspector CLI smoke test runs in CI without a token
 
 ### Packaging
 
 - [ ] **PKG-01**: Package is published as `@bateikoed/monobank-mcp` with a `monobank-mcp` bin and runs via `npx`
-- [ ] **PKG-02**: GitHub Actions runs lint, typecheck, test and build, plus a packed-tarball `npx` check
+- [x] **PKG-02**: GitHub Actions runs lint, typecheck, test and build, plus a packed-tarball `npx` check
 - [ ] **PKG-03**: README documents Claude Desktop and Claude Code setup, the PATH workaround, security notes and troubleshooting
 - [ ] **PKG-04**: LICENSE, SECURITY.md and CHANGELOG are present
 - [ ] **PKG-05**: Releases are automated with release-please and npm trusted publishing (OIDC) after a manual first publish
@@ -116,9 +116,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NORM-03 | Phase 4 | Complete |
 | RELI-05 | Phase 4 | Complete |
 | SEC-03 | Phase 4 | Complete |
-| TEST-03 | Phase 5 | Pending |
-| TEST-04 | Phase 5 | Pending |
-| PKG-02 | Phase 5 | Pending |
+| TEST-03 | Phase 5 | Complete |
+| TEST-04 | Phase 5 | Complete |
+| PKG-02 | Phase 5 | Complete |
 | PKG-01 | Phase 6 | Pending |
 | PKG-03 | Phase 6 | Pending |
 | PKG-04 | Phase 6 | Pending |
