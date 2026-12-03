@@ -32,24 +32,24 @@ result: pass (run by Claude: 69 files packed, no leftover temp dir)
 
 ### 4. CI runs green on GitHub (Node 22 and 24)
 expected: After pushing the branch and opening a PR into master, workflow "ci" runs; jobs "test (node 22)", "test (node 24)" and "ci" are green, and each test leg shows npm ci, typecheck, lint, format:check, test, build, publint, smoke, pack-check in that order.
-result: blocked: needs branch push to GitHub; gh is logged in as eduardb-png but origin is bateikoEd/monobank-mcp
+result: pass (run 47117263771: test (node 22), test (node 24), ci all success)
 
 ### 5. A failing leg turns the aggregate ci check red
 expected: On a scratch branch, one commit that breaks a single test makes that leg and the aggregate "ci" job red. Delete the scratch branch afterwards.
-result: blocked: depends on test 4
+result: pass (scratch branch with failing test: both legs and ci failure; branch deleted)
 
 ### 6. Branch protection requires ci on master
 expected: In GitHub Settings, Branches, a rule for master requires the status check "ci", and a PR with a red "ci" cannot be merged.
-result: blocked: needs repo admin on GitHub
+result: skipped: private repo on free plan, GitHub refuses branch protection (HTTP 403); enable when the repo is public (Phase 6)
 
 ## Summary
 
 total: 6
-passed: 3
+passed: 5
 issues: 0
 pending: 0
-skipped: 0
-blocked: 3
+skipped: 1
+blocked: 0
 
 ## Gaps
 
