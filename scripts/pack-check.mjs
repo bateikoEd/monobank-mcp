@@ -10,7 +10,7 @@
 // Needs network access to the npm registry (the clean install resolves the runtime dependencies);
 // it is therefore a separate script and not part of `npm test` (D-18).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,23 @@ const TMP_PREFIX = 'monobank-pack-check-';
 const PACK_TIMEOUT_MS = 120_000;
 const INSTALL_TIMEOUT_MS = 180_000;
 const HANDSHAKE_TIMEOUT_MS = 60_000;
+
+// D-14: the tarball content policy is data, so Phase 6 extends it in one place. Phase 6 adds
+// README, LICENSE, SECURITY.md and CHANGELOG to ALLOW (npm always packs README and LICENSE).
+const REQUIRED = ['package.json', 'dist/index.js'];
+const ALLOW = [/^package\.json$/, /^dist\/.+\.js$/, /^dist\/.+\.js\.map$/];
+const DENY = [
+  /^src\//,
+  /^test\//,
+  /^scripts\//,
+  /^\.planning\//,
+  /^\.claude\//,
+  /^\.github\//,
+  /(^|\/)\.env/,
+  /\.tgz$/,
+  /tsconfig/,
+];
+const ABSOLUTE_SOURCE = /^(\/|[A-Za-z]:[\\/]|file:)/;
 
 class CheckFailure extends Error {}
 
@@ -101,6 +118,53 @@ function run(command, args, { cwd, env, timeoutMs, label }) {
   });
 }
 
+/** Policy over the `npm pack --json` file list, run before the install so it costs no network. */
+function checkPolicy(paths) {
+  const problems = [];
+  for (const required of REQUIRED) {
+    if (!paths.includes(required)) problems.push(`missing required path ${required}`);
+  }
+  for (const path of paths) {
+    if (DENY.some((rule) => rule.test(path))) problems.push(`denied path ${path}`);
+    else if (!ALLOW.some((rule) => rule.test(path))) problems.push(`path not allowed ${path}`);
+  }
+  if (problems.length > 0) fail('unexpected tarball content', problems.join('; '));
+}
+
+function listFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? listFiles(join(dir, entry.name)) : [join(dir, entry.name)],
+  );
+}
+
+/** Source maps must be relative and carry no sources; no file may embed the repository path. */
+function checkInstalledFiles(dir) {
+  const problems = [];
+  const rootWithoutSeparator = ROOT.replace(/[\\/]+$/, '');
+  for (const file of listFiles(dir)) {
+    const shown = file.slice(dir.length + 1);
+    const text = readFileSync(file, 'utf8');
+    if (text.includes(rootWithoutSeparator)) {
+      problems.push(`${shown} contains the repository path`);
+    }
+    if (!file.endsWith('.map')) continue;
+    let map;
+    try {
+      map = JSON.parse(text);
+    } catch {
+      problems.push(`${shown} is not valid JSON`);
+      continue;
+    }
+    const sources = Array.isArray(map.sources) ? map.sources : [];
+    const roots = typeof map.sourceRoot === 'string' ? [map.sourceRoot] : [];
+    if ([...roots, ...sources].some((entry) => ABSOLUTE_SOURCE.test(String(entry)))) {
+      problems.push(`${shown} has an absolute sourceRoot or source`);
+    }
+    if ('sourcesContent' in map) problems.push(`${shown} has sourcesContent`);
+  }
+  if (problems.length > 0) fail('unexpected tarball content', problems.join('; '));
+}
+
 /** Runs inside the detached child: npx and the server are killed together with this process group. */
 async function handshakeChild(installDir, cacheDir) {
   const transport = new StdioClientTransport({
@@ -125,7 +189,19 @@ async function handshakeChild(installDir, cacheDir) {
   await client.close();
 }
 
+function parseArguments(args) {
+  if (args.length === 0) return;
+  const [flag, value, ...rest] = args;
+  if (flag !== '--expected' || value === undefined || rest.length > 0) {
+    process.stderr.write('pack-check: usage: node scripts/pack-check.mjs [--expected <file>]\n');
+    process.exitCode = 2;
+    return false;
+  }
+  EXPECTED_TOOLS_PATH = resolve(value);
+}
+
 async function main() {
+  if (parseArguments(process.argv.slice(2)) === false) return;
   if (!existsSync(ENTRY)) {
     process.stderr.write('pack-check: dist/index.js is missing: run npm run build first\n');
     process.exitCode = 2;
@@ -156,6 +232,7 @@ async function main() {
       fail('pack failed', error instanceof Error ? error.message : String(error));
     }
     const packedPaths = packed.files.map((file) => file.path);
+    checkPolicy(packedPaths);
 
     writeFileSync(
       join(installDir, 'package.json'),
@@ -175,6 +252,7 @@ async function main() {
       if (error instanceof CheckFailure) throw error;
       fail('install failed', error instanceof Error ? error.message : String(error));
     }
+    checkInstalledFiles(join(installDir, PACKAGE_DIR));
 
     let outcome;
     try {
