@@ -7,7 +7,7 @@
 //   node scripts/smoke.mjs [--expected <file>]
 //
 // Exit codes: 0 pass, 1 failed check, 2 refused to run (token or base URL set, no build, Node too old,
-// bad arguments).
+// bad arguments), 130 and 143 after SIGINT and SIGTERM (Inspector groups are killed first).
 // Needs network access to the npm registry (Inspector through npx); it is therefore a separate
 // script and not part of `npm test` (D-18). The Inspector is never added to package.json.
 import { spawn } from 'node:child_process';
@@ -25,8 +25,12 @@ let EXPECTED_TOOLS_PATH = fileURLToPath(
 const TOKEN_TOOLS = [
   { name: 'get_client_info', args: {} },
   { name: 'get_net_worth', args: {} },
-  // zod validation runs before the token check, so the arguments must be valid.
-  { name: 'get_statement', args: { account: 'acc-smoke-0001', from: '2026-11-01' } },
+  // zod validation runs before the token check, so the arguments must be valid. The window is
+  // explicit (one day), so the arguments stay valid on any run date (Phase 5 review IN-02).
+  {
+    name: 'get_statement',
+    args: { account: 'acc-smoke-0001', from: '2026-11-01', to: '2026-11-02' },
+  },
 ];
 // engines.node of Inspector 2.17.0 (^22.23.4 || ^24.22.1 || >=26.12.1). Because ^2 lets npx resolve
 // a newer 2.x, a later release that raises its floor must be reflected here.
@@ -37,6 +41,18 @@ const CONNECT_TIMEOUT_MS = 15_000;
 
 let failures = 0;
 let checks = 0;
+
+// WR-02: live detached Inspector process groups, killed on SIGINT and SIGTERM.
+const liveGroups = new Set();
+
+/** Kills a whole process group, ignoring a group that is already empty. */
+function killGroup(pid) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // The group already exited.
+  }
+}
 
 function meetsInspectorNodeFloor(version) {
   const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
@@ -106,6 +122,7 @@ function inspect(extraArgs) {
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   return new Promise((resolve, reject) => {
     const child = spawn('npx', args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    if (child.pid !== undefined) liveGroups.add(child.pid);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => {
@@ -115,19 +132,21 @@ function inspect(extraArgs) {
       stderr += String(chunk);
     });
     const timer = setTimeout(() => {
-      try {
-        process.kill(-child.pid, 'SIGKILL');
-      } catch {
-        // the group already exited
-      }
+      if (child.pid !== undefined) killGroup(child.pid);
       reject(new Error(`Inspector ${method} timed out after ${String(CALL_TIMEOUT_MS)} ms`));
     }, CALL_TIMEOUT_MS);
     child.on('error', (error) => {
+      if (child.pid !== undefined) liveGroups.delete(child.pid);
       clearTimeout(timer);
       reject(error);
     });
     // WR-01: close, not exit, so the stdio pipes are drained before stdout is parsed.
     child.on('close', (code) => {
+      // Reap any grandchild that outlived the Inspector.
+      if (child.pid !== undefined) {
+        liveGroups.delete(child.pid);
+        killGroup(child.pid);
+      }
       clearTimeout(timer);
       if (stderr !== '') process.stderr.write(stderr);
       if (/EBADENGINE|engines/i.test(stderr) && /inspector/i.test(stderr)) {
@@ -149,16 +168,38 @@ function parseJson(label, stdout) {
   }
 }
 
+// WR-03: an empty or malformed list is refused before any Inspector call.
 function loadExpectedTools() {
-  const parsed = JSON.parse(readFileSync(EXPECTED_TOOLS_PATH, 'utf8'));
-  if (!Array.isArray(parsed) || !parsed.every((name) => typeof name === 'string')) {
-    throw new Error(`${EXPECTED_TOOLS_PATH} must be a JSON array of tool names`);
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(EXPECTED_TOOLS_PATH, 'utf8'));
+  } catch (error) {
+    throw new Error(
+      `${EXPECTED_TOOLS_PATH} is unreadable or not JSON (${error instanceof Error ? error.message : String(error)}); it must be a non-empty JSON array of tool names`,
+    );
+  }
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length === 0 ||
+    !parsed.every((name) => typeof name === 'string')
+  ) {
+    throw new Error(`${EXPECTED_TOOLS_PATH} must be a non-empty JSON array of tool names`);
   }
   return parsed;
 }
 
 async function main() {
   preflight();
+  // WR-02: a Ctrl-C or a CI cancel must not leave Inspector groups running.
+  for (const [signal, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ]) {
+    process.once(signal, () => {
+      for (const pid of liveGroups) killGroup(pid);
+      process.exit(code);
+    });
+  }
   const expected = loadExpectedTools();
 
   const init = await inspect(['--method', 'initialize']);

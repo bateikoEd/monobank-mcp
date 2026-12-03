@@ -6,7 +6,8 @@
 //
 //   node scripts/pack-check.mjs [--expected <file>]
 //
-// Exit codes: 0 pass, 1 failed check, 2 refused to run (no build, bad arguments).
+// Exit codes: 0 pass, 1 failed check, 2 refused to run (no build, bad arguments), 130 and 143 after
+// SIGINT and SIGTERM (children and temporary directories are cleaned up first).
 // Needs network access to the npm registry (the clean install resolves the runtime dependencies);
 // it is therefore a separate script and not part of `npm test` (D-18).
 import { spawn } from 'node:child_process';
@@ -48,6 +49,19 @@ const ABSOLUTE_SOURCE = /^(\/|[A-Za-z]:[\\/]|file:)/;
 
 class CheckFailure extends Error {}
 
+// WR-02: live detached child process groups and the temporary directories, so a signal can clean up.
+const liveGroups = new Set();
+const tempDirs = [];
+
+/** Kills a whole process group, ignoring a group that is already empty. */
+function killGroup(pid) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // The group already exited.
+  }
+}
+
 /** Prints a specific message, marks the run as failed and unwinds to the main flow. */
 function fail(kind, detail) {
   process.stderr.write(`pack-check: ${kind}: ${detail}\n`);
@@ -80,6 +94,7 @@ function run(command, args, { cwd, env, timeoutMs, label }) {
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    if (child.pid !== undefined) liveGroups.add(child.pid);
     let stdout = '';
     let stderr = '';
     let settled = false;
@@ -92,11 +107,7 @@ function run(command, args, { cwd, env, timeoutMs, label }) {
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      try {
-        process.kill(-child.pid, 'SIGKILL');
-      } catch {
-        // The group already exited.
-      }
+      if (child.pid !== undefined) killGroup(child.pid);
       reject(
         Object.assign(new Error(`${label} timed out after ${String(timeoutMs)} ms`), {
           timedOut: true,
@@ -104,12 +115,18 @@ function run(command, args, { cwd, env, timeoutMs, label }) {
       );
     }, timeoutMs);
     child.on('error', (error) => {
+      if (child.pid !== undefined) liveGroups.delete(child.pid);
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       reject(error);
     });
     child.on('close', (code) => {
+      // Reap grandchildren after any exit, including one that already timed out.
+      if (child.pid !== undefined) {
+        liveGroups.delete(child.pid);
+        killGroup(child.pid);
+      }
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -189,6 +206,30 @@ async function handshakeChild(installDir, cacheDir) {
   await client.close();
 }
 
+/** WR-03: read and validate the expected tool list up front, so an empty list cannot pass vacuously. */
+function loadExpectedTools() {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(EXPECTED_TOOLS_PATH, 'utf8'));
+  } catch (error) {
+    fail(
+      'bad expected tools file',
+      `${EXPECTED_TOOLS_PATH} is unreadable or not JSON (${error instanceof Error ? error.message : String(error)}); it must be a non-empty JSON array of tool names`,
+    );
+  }
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length === 0 ||
+    !parsed.every((name) => typeof name === 'string')
+  ) {
+    fail(
+      'bad expected tools file',
+      `${EXPECTED_TOOLS_PATH} must be a non-empty JSON array of tool names`,
+    );
+  }
+  return [...parsed].sort();
+}
+
 function parseArguments(args) {
   if (args.length === 0) return;
   const [flag, value, ...rest] = args;
@@ -207,10 +248,14 @@ async function main() {
     process.exitCode = 2;
     return;
   }
+  const expected = loadExpectedTools();
 
   const packDir = mkdtempSync(join(tmpdir(), `${TMP_PREFIX}pack-`));
+  tempDirs.push(packDir);
   const installDir = mkdtempSync(join(tmpdir(), `${TMP_PREFIX}install-`));
+  tempDirs.push(installDir);
   const cacheDir = mkdtempSync(join(tmpdir(), `${TMP_PREFIX}cache-`));
+  tempDirs.push(cacheDir);
   try {
     const env = childEnv(cacheDir);
 
@@ -275,7 +320,6 @@ async function main() {
     if (reply.serverName !== SERVER_NAME) {
       fail('wrong server', `expected ${SERVER_NAME}, got ${String(reply.serverName)}`);
     }
-    const expected = JSON.parse(readFileSync(EXPECTED_TOOLS_PATH, 'utf8')).sort();
     const got = [...reply.tools].sort();
     if (JSON.stringify(expected) !== JSON.stringify(got)) {
       fail('wrong tool list', `expected ${JSON.stringify(expected)}, got ${JSON.stringify(got)}`);
@@ -302,6 +346,17 @@ if (process.argv[2] === '--handshake-child') {
     },
   );
 } else {
+  // WR-02: a Ctrl-C or a CI cancel must not leave npm or server groups or temp directories behind.
+  for (const [signal, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ]) {
+    process.once(signal, () => {
+      for (const pid of liveGroups) killGroup(pid);
+      for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+      process.exit(code);
+    });
+  }
   main().catch((error) => {
     if (!(error instanceof CheckFailure)) {
       process.stderr.write(`pack-check: unexpected error: ${String(error)}\n`);
