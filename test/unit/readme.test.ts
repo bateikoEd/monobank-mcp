@@ -104,7 +104,7 @@ function shellLines(md: string): string[] {
 const isTtyFlag = (token: string): boolean =>
   token === '--tty' || /^-[A-Za-z]*t[A-Za-z]*$/.test(token);
 
-describe.each(['README.md'])('README snippets in %s', (file) => {
+describe.each(['README.md', 'README.uk.md'])('README snippets in %s', (file) => {
   const md = read(file);
 
   it('has JSON blocks that parse, with an npx entry and a docker entry', () => {
@@ -221,5 +221,27 @@ describe('README', () => {
   it('documents the Docker snippet next to npx and warns never to add a TTY flag', () => {
     expect(md).toContain('docker run -i --rm');
     expect(md).toContain('docker pull ghcr.io/bateikoed/monobank-mcp:latest');
+  });
+});
+
+describe('README.uk.md', () => {
+  const en = read('README.md');
+  const uk = read('README.uk.md');
+
+  it('keeps the same heading-level sequence as the English README', () => {
+    expect(headings(uk).map((h) => h.level)).toEqual(headings(en).map((h) => h.level));
+  });
+
+  it('keeps every fenced code block identical to the English one, in order', () => {
+    expect(fences(uk)).toEqual(fences(en));
+  });
+
+  it('has the same number of release-please marker blocks', () => {
+    expect(markerBlocks(uk).blocks).toHaveLength(markerBlocks(en).blocks.length);
+  });
+
+  it('links back to the English README near the top as the source of truth', () => {
+    const top = uk.split('\n').slice(0, 8).join('\n');
+    expect(top).toContain(`](${BASE}/README.md)`);
   });
 });
