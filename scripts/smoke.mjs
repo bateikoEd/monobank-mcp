@@ -6,26 +6,76 @@
 //
 //   node scripts/smoke.mjs [--expected <file>]
 //
-// Exit codes: 0 pass, 1 failed check.
+// Exit codes: 0 pass, 1 failed check, 2 refused to run (token or base URL set, no build, Node too old,
+// bad arguments).
 // Needs network access to the npm registry (Inspector through npx); it is therefore a separate
 // script and not part of `npm test` (D-18). The Inspector is never added to package.json.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // D-05: the range locked in the decision log and CLAUDE.md (approved at the Task 1 gate).
 const INSPECTOR_SPEC = '@modelcontextprotocol/inspector@^2';
 const ENTRY = fileURLToPath(new URL('../dist/index.js', import.meta.url));
-const EXPECTED_TOOLS_PATH = fileURLToPath(
+let EXPECTED_TOOLS_PATH = fileURLToPath(
   new URL('../test/matrix/expected-tools.json', import.meta.url),
 );
 // D-06: token-requiring tools only. The public rates tool is never called from here.
-const TOKEN_TOOLS = [{ name: 'get_client_info', args: {} }];
+const TOKEN_TOOLS = [
+  { name: 'get_client_info', args: {} },
+  { name: 'get_net_worth', args: {} },
+  // zod validation runs before the token check, so the arguments must be valid.
+  { name: 'get_statement', args: { account: 'acc-smoke-0001', from: '2026-11-01' } },
+];
+// engines.node of Inspector 2.17.0 (^22.23.4 || ^24.22.1 || >=26.12.1). Because ^2 lets npx resolve
+// a newer 2.x, a later release that raises its floor must be reflected here.
+const INSPECTOR_NODE_FLOOR = '^22.23.4 || ^24.22.1 || >=26.12.1';
+const NODE_FLOORS = { 22: [22, 23, 4], 24: [24, 22, 1], 26: [26, 12, 1] };
 const CALL_TIMEOUT_MS = 120_000;
 const CONNECT_TIMEOUT_MS = 15_000;
 
 let failures = 0;
 let checks = 0;
+
+function meetsInspectorNodeFloor(version) {
+  const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
+  if (major > 26) return true;
+  const floor = NODE_FLOORS[major];
+  if (floor === undefined) return false;
+  const [, floorMinor, floorPatch] = floor;
+  if (minor !== floorMinor) return minor > floorMinor;
+  return patch >= floorPatch;
+}
+
+// D-06: refuse before any spawn. Messages name the variable, never its value.
+function refuse(message) {
+  process.stderr.write(`smoke: refusing to run: ${message}\n`);
+  process.exit(2);
+}
+
+function preflight() {
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--expected' && argv[i + 1] !== undefined) {
+      EXPECTED_TOOLS_PATH = resolve(argv[i + 1]);
+      i += 1;
+    } else {
+      refuse(
+        `unknown argument ${JSON.stringify(argv[i])}; usage: node scripts/smoke.mjs [--expected <file>]`,
+      );
+    }
+  }
+  for (const variable of ['MONOBANK_TOKEN', 'MONOBANK_API_BASE_URL']) {
+    if (process.env[variable] !== undefined) {
+      refuse(`${variable} is set in this environment; run with it unset (env -u ${variable} ...)`);
+    }
+  }
+  if (!existsSync(ENTRY)) refuse('dist/index.js is missing: run npm run build first');
+  if (!meetsInspectorNodeFloor(process.versions.node)) {
+    refuse(`Node ${process.versions.node} is below the Inspector floor ${INSPECTOR_NODE_FLOOR}`);
+  }
+}
 
 function check(label, ok, detail) {
   checks += 1;
@@ -79,6 +129,11 @@ function inspect(extraArgs) {
     child.on('exit', (code) => {
       clearTimeout(timer);
       if (stderr !== '') process.stderr.write(stderr);
+      if (/EBADENGINE|engines/i.test(stderr) && /inspector/i.test(stderr)) {
+        process.stderr.write(
+          'smoke: the Inspector reported an engines problem; INSPECTOR_NODE_FLOOR may need updating\n',
+        );
+      }
       resolve({ code, stdout, stderr });
     });
   });
@@ -102,6 +157,7 @@ function loadExpectedTools() {
 }
 
 async function main() {
+  preflight();
   const expected = loadExpectedTools();
 
   const init = await inspect(['--method', 'initialize']);
@@ -145,6 +201,11 @@ async function main() {
     const callJson = parseJson(`${name} prints JSON`, call.stdout);
     const text = callJson?.result?.content?.[0]?.text ?? '';
     check(`${name} isError is true`, callJson?.result?.isError === true);
+    check(
+      `${name} is not an input-validation error`,
+      !text.includes('Input validation error'),
+      text.slice(0, 200),
+    );
     check(`${name} text names MONOBANK_TOKEN`, text.includes('MONOBANK_TOKEN'), text.slice(0, 200));
     check(`${name} text names claude mcp add`, text.includes('claude mcp add'), text.slice(0, 200));
   }
