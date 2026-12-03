@@ -176,6 +176,7 @@ function loadExpectedTools() {
   } catch (error) {
     throw new Error(
       `${EXPECTED_TOOLS_PATH} is unreadable or not JSON (${error instanceof Error ? error.message : String(error)}); it must be a non-empty JSON array of tool names`,
+      { cause: error },
     );
   }
   if (
