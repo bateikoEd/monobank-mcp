@@ -4,7 +4,11 @@
 // token and no call to Monobank: handshake, the exact tool surface, and the configuration error
 // for the token-requiring tools. Run after `npm run build`:
 //
-//   node scripts/smoke.mjs [--expected <file>]
+//   node scripts/smoke.mjs [--expected <file>] [-- <server command...>]
+//
+// Everything after `--` replaces the default server command (node dist/index.js), for example
+// `node scripts/smoke.mjs -- docker run -i --rm monobank-mcp:ci` to run the same checks against a
+// container image. An override that names the token or base-URL variable is refused (D-06).
 //
 // Exit codes: 0 pass, 1 failed check, 2 refused to run (token or base URL set, no build, Node too old,
 // bad arguments), 130 and 143 after SIGINT and SIGTERM (Inspector groups are killed first).
@@ -37,6 +41,9 @@ const TOKEN_TOOLS = [
 const INSPECTOR_NODE_FLOOR = '^22.23.4 || ^24.22.1 || >=26.12.1';
 const NODE_FLOORS = { 22: [22, 23, 4], 24: [24, 22, 1], 26: [26, 12, 1] };
 const CALL_TIMEOUT_MS = 120_000;
+// D-06: the command the Inspector launches as the MCP server; replaced by everything after `--`.
+let SERVER_COMMAND = [process.execPath, ENTRY];
+const FORBIDDEN_OVERRIDE_VARIABLES = ['MONOBANK_TOKEN', 'MONOBANK_API_BASE_URL'];
 const CONNECT_TIMEOUT_MS = 15_000;
 
 let failures = 0;
@@ -72,13 +79,25 @@ function refuse(message) {
 
 function preflight() {
   const argv = process.argv.slice(2);
+  let overridden = false;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--expected' && argv[i + 1] !== undefined) {
       EXPECTED_TOOLS_PATH = resolve(argv[i + 1]);
       i += 1;
+    } else if (argv[i] === '--') {
+      const command = argv.slice(i + 1);
+      if (command.length === 0) refuse('no server command after --');
+      for (const variable of FORBIDDEN_OVERRIDE_VARIABLES) {
+        if (command.some((part) => part.includes(variable))) {
+          refuse(`the server command names ${variable}; run with it unset (D-06)`);
+        }
+      }
+      SERVER_COMMAND = command;
+      overridden = true;
+      break;
     } else {
       refuse(
-        `unknown argument ${JSON.stringify(argv[i])}; usage: node scripts/smoke.mjs [--expected <file>]`,
+        `unknown argument ${JSON.stringify(argv[i])}; usage: node scripts/smoke.mjs [--expected <file>] [-- <server command...>]`,
       );
     }
   }
@@ -87,7 +106,8 @@ function preflight() {
       refuse(`${variable} is set in this environment; run with it unset (env -u ${variable} ...)`);
     }
   }
-  if (!existsSync(ENTRY)) refuse('dist/index.js is missing: run npm run build first');
+  if (!overridden && !existsSync(ENTRY))
+    refuse('dist/index.js is missing: run npm run build first');
   if (!meetsInspectorNodeFloor(process.versions.node)) {
     refuse(`Node ${process.versions.node} is below the Inspector floor ${INSPECTOR_NODE_FLOOR}`);
   }
@@ -111,8 +131,7 @@ function inspect(extraArgs) {
     '--yes',
     INSPECTOR_SPEC,
     '--cli',
-    process.execPath,
-    ENTRY,
+    ...SERVER_COMMAND,
     ...extraArgs,
     '--format',
     'json',
