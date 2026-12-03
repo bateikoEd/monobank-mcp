@@ -20,7 +20,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "smoke": "npx -y @modelcontextprotocol/inspector@^2 --cli node dist/index.js --method tools/list --format json 2>/dev/null | jq -e '.result.tools | map(.name) | index(\"get_client_info\")'"
+    "smoke": "node scripts/smoke.mjs",
+    "pack-check": "node scripts/pack-check.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
