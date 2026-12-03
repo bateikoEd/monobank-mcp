@@ -159,7 +159,7 @@ Plans:
 **Goal**: Anyone can install monobank-mcp from npm with one config snippet, and the maintainer can ship new versions without manual publishing
 **Mode:** mvp
 **Depends on**: Phase 5
-**Requirements**: PKG-01, PKG-03, PKG-04, PKG-05, PKG-06
+**Requirements**: PKG-01, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07
 **Success Criteria** (what must be TRUE):
   1. User can run `npx @bateikoed/monobank-mcp` from the public npm registry and a Claude client completes the handshake with the `monobank-mcp` bin
   2. User can follow the README to set up Claude Desktop and Claude Code, including the PATH workaround, the security notes and a troubleshooting section, with no other documentation
