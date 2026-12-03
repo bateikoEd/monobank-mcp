@@ -230,3 +230,4 @@ coverage/
 
 # GSD tooling runtime state
 .gsd/
+.planning/state.json
