@@ -6,12 +6,14 @@ import {
   type Tool,
   type ToolColumn,
 } from './cells.js';
+import { CLIENT_INFO_COLUMN } from './get-client-info.cells.js';
 import { CURRENCY_RATES_COLUMN } from './get-currency-rates.cells.js';
 import { STATEMENT_COLUMN } from './get-statement.cells.js';
 
 // D-01: the single source of truth for the TEST-03 matrix. Plan 05-02 turns this into a full
 // Record<Tool, ToolColumn>.
 export const MANIFEST: Readonly<Partial<Record<Tool, ToolColumn>>> = {
+  get_client_info: CLIENT_INFO_COLUMN,
   get_currency_rates: CURRENCY_RATES_COLUMN,
   get_statement: STATEMENT_COLUMN,
 };
