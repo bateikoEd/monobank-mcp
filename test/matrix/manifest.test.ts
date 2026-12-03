@@ -21,10 +21,7 @@ function fixtureBodies(body: BodySpec): { dir: string; name: string }[] {
   return body.kind === 'fixture' ? [{ dir: body.dir, name: body.name }] : [];
 }
 
-const present = TOOLS.flatMap((tool) => {
-  const column = MANIFEST[tool];
-  return column === undefined ? [] : [{ tool, column }];
-});
+const present = TOOLS.map((tool) => ({ tool, column: MANIFEST[tool] }));
 
 describe('matrix manifest', () => {
   it('names the ten TEST-03 scenarios in order', () => {
@@ -46,8 +43,16 @@ describe('matrix manifest', () => {
     expect([...TOOLS].sort()).toEqual([...readExpectedTools()].sort());
   });
 
-  it('has at least one column to check', () => {
-    expect(present.length).toBeGreaterThan(0);
+  it('has exactly one column per tool in expected-tools.json (D-01, D-08)', () => {
+    expect(Object.keys(MANIFEST).sort()).toEqual([...TOOLS].sort());
+    expect(Object.keys(MANIFEST).sort()).toEqual([...readExpectedTools()].sort());
+  });
+
+  it('has exactly 31 covered cells and 9 N/A cells out of 40 (D-01)', () => {
+    const cells = present.flatMap(({ column }) => SCENARIOS.map((scenario) => column[scenario]));
+    expect(cells.length).toBe(40);
+    expect(cells.filter((cell) => cell.kind === 'covered').length).toBe(31);
+    expect(cells.filter((cell) => cell.kind === 'na').length).toBe(9);
   });
 
   describe.each(present)('$tool', ({ tool, column }) => {
