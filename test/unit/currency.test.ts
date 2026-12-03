@@ -12,9 +12,10 @@ const fixture = JSON.parse(
   readFileSync(new URL('../fixtures/currency/rates-ok.json', import.meta.url), 'utf8'),
 ) as FixtureEntry[];
 
-// Alpha codes that Intl.DisplayNames cannot name. XAD comes from a recent ISO amendment and has no
-// ICU/CLDR name on Node 22.23.5, 24.23.0 or 26.13.1 (research Pitfall 5). Assumption A5: an older
-// Node 22.x patch with an older ICU may need a wider allowlist. currencyName falls back to the alpha.
+// Alpha codes that some ICU versions cannot name through Intl.DisplayNames. XAD comes from a recent
+// ISO amendment: Node 22.23.5 and 26.13.1 cannot name it, and the CI Node 24 image is unmeasured, so
+// the tests compare against whatever the running ICU answers instead of assuming it cannot.
+// currencyName falls back to the alpha code when ICU has no name.
 const KNOWN_UNRESOLVED = new Set(['XAD']);
 
 describe('currency table', () => {
@@ -95,12 +96,18 @@ describe('DisplayNames', () => {
     expect(describeCurrency(980).name).toBe('Ukrainian Hryvnia');
   });
 
-  it('falls back to the alpha code for allowlisted codes', () => {
+  it('names allowlisted codes from ICU when it can and falls back to the alpha code when it cannot', () => {
     for (const alpha of KNOWN_UNRESOLVED) {
+      const expected = display.of(alpha) ?? alpha;
       const row = CURRENCIES.find((r) => r.alpha === alpha);
-      if (row !== undefined) expect(describeCurrency(row.numeric).name).toBe(alpha);
-      expect(currencyName(alpha)).toBe(alpha);
+      if (row !== undefined) expect(describeCurrency(row.numeric).name).toBe(expected);
+      expect(currencyName(alpha)).toBe(expected);
     }
+  });
+
+  it('falls back to the alpha code for a code no ICU names, independent of the ICU version', () => {
+    expect(display.of('XQZ')).toBeUndefined();
+    expect(currencyName('XQZ')).toBe('XQZ');
   });
 
   it('falls back to the input for a malformed alpha code instead of throwing', () => {
