@@ -162,6 +162,31 @@ describe('spawn guard', () => {
     });
   });
 
+  // WR-01: a child's exit event fires before its stdio pipes drain, so a gate that resolves there
+  // can miss a late write (and pass a canary check vacuously). Resolve on the close event.
+  describe('output collection (WR-01)', () => {
+    const read = (relative: string): string =>
+      readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
+    // Built from parts so this file does not spell the searched listener forms as one token.
+    const listener = (event: string): RegExp =>
+      new RegExp(`\\.(on|once|addListener)\\(\\s*['"]${event}['"]`);
+    const exitListener = listener('ex' + 'it');
+    const closeListener = listener('clo' + 'se');
+
+    it.each(['scripts/smoke.mjs', 'test/helpers/spawn.ts'])(
+      '%s resolves on close and registers no exit listener',
+      (relative) => {
+        const text = read(relative);
+        expect(text).not.toMatch(exitListener);
+        expect(text).toMatch(closeListener);
+      },
+    );
+
+    it('scripts/pack-check.mjs still resolves on close', () => {
+      expect(read('scripts/pack-check.mjs')).toMatch(closeListener);
+    });
+  });
+
   describe('e2e source scan', () => {
     const e2eDir = fileURLToPath(new URL('../e2e/', import.meta.url));
     const files = readdirSync(e2eDir).filter((name) => name.endsWith('.test.ts'));

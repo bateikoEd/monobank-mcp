@@ -126,7 +126,8 @@ function inspect(extraArgs) {
       clearTimeout(timer);
       reject(error);
     });
-    child.on('exit', (code) => {
+    // WR-01: close, not exit, so the stdio pipes are drained before stdout is parsed.
+    child.on('close', (code) => {
       clearTimeout(timer);
       if (stderr !== '') process.stderr.write(stderr);
       if (/EBADENGINE|engines/i.test(stderr) && /inspector/i.test(stderr)) {

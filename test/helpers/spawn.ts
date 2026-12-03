@@ -94,7 +94,8 @@ export function runRawSession(options: RawSessionOptions): Promise<RawSessionRes
       clearTimeout(timer);
       reject(error);
     });
-    child.on('exit', (exitCode) => {
+    // WR-01: close, not exit, so a late stderr write is collected before the canary assertions.
+    child.on('close', (exitCode) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -135,7 +136,7 @@ export function runNodeScript(
       stdout += chunk.toString('utf8');
     });
     child.on('error', reject);
-    child.on('exit', (exitCode) => {
+    child.on('close', (exitCode) => {
       resolve({ stdout, exitCode });
     });
   });
