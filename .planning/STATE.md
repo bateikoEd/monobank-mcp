@@ -5,7 +5,7 @@ current_phase_name: Hardening and CI Gate
 current_plan: Not started
 status: planning
 stopped_at: Phase 4 complete, ready to plan Phase 5
-last_updated: "2026-12-02T22:39:39.784Z"
+last_updated: "2026-12-03T05:50:00.648Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 4 complete, transitioned to Phase 5
 progress:
@@ -102,6 +102,12 @@ None yet.
 - [Phase 3]: Unknown whether the 60 s limit is per endpoint or shared across the token; make the budget configurable and verify credit-card `balance` and `creditLimit` semantics with real data
 - [Phase 4]: Verify `operationAmount` currency semantics, the 500-item cap behavior, and client output-size and timeout limits
 - [Phase 6]: Trusted-publisher bootstrap order (manual first publish, then OIDC) and `mcpName` casing need confirmation
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261203-ahv | Fix Phase 4 security audit findings F1-F4 and F6 | 2026-12-03 | 9a8f43d | [261203-ahv-fix-phase-4-security-audit-findings-f1-f](./quick/261203-ahv-fix-phase-4-security-audit-findings-f1-f/) |
 
 ## Deferred Items
 
