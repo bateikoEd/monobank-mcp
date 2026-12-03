@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { scanWorkflow, type ExpressionUse } from '../helpers/workflow-guard.js';
 
 // Static guard over .github/workflows/ci.yml (D-09, D-10, D-11). It reads the workflow as text, so no
-// YAML parser is needed. Phase 6 will add a publish job with its own job-level permission and must
-// update this test on purpose; a silent edit that weakens the workflow fails npm test instead.
+// YAML parser is needed; test/helpers/workflow-guard.ts scans it, and the same scanner backs the
+// release.yml guard (plan 06-06). A silent edit that weakens the workflow fails npm test instead.
 const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+const scan = scanWorkflow(workflow);
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
   scripts: Record<string, string>;
 };
@@ -21,7 +23,31 @@ const STEP_ORDER = [
   'run: npm run pack-check',
 ];
 
-const ALLOWED_EXPRESSIONS = ['matrix.node', 'github.workflow', 'github.ref', 'needs.test.result'];
+// WR-04: an expression is allowed only where its key makes it safe. Nothing is ever allowed in run
+// code (a run line or a run block scalar): shell code reads values through env.
+interface ExpressionRule {
+  expr: RegExp;
+  /** The expression's own line key must be one of these. */
+  keys?: string[];
+  /** The expression's parent key must be one of these. */
+  parents?: string[];
+}
+
+const EXPRESSION_RULES: ExpressionRule[] = [
+  // github.ref carries the branch name (attacker-controlled), so it is only safe in the group id.
+  { expr: /^github\.(workflow|ref)$/, keys: ['group'], parents: ['concurrency'] },
+  { expr: /^matrix\.node$/, keys: ['name', 'node-version'] },
+  { expr: /^needs\.[A-Za-z0-9_-]+\.result$/, parents: ['env'] },
+  { expr: /^always\(\)$/, keys: ['if'] },
+];
+
+function matchesRule(use: ExpressionUse, rule: ExpressionRule): boolean {
+  return (
+    rule.expr.test(use.expr) &&
+    (rule.keys === undefined || rule.keys.includes(use.key)) &&
+    (rule.parents === undefined || rule.parents.includes(use.parentKey))
+  );
+}
 
 // Built from parts so this file does not itself spell the forbidden literals as one token.
 const FORBIDDEN = [
@@ -48,20 +74,58 @@ describe('ci workflow', () => {
 
   it('is least privilege: contents read at the top and no write permission anywhere', () => {
     expect(workflow).toMatch(/^permissions:\n {2}contents: read$/m);
+    expect(scan.topPermissions).toEqual({ contents: 'read' });
+    for (const [id, job] of Object.entries(scan.jobs)) {
+      expect(Object.values(job.permissions), `job ${id}`).not.toContain('write');
+    }
     expect(workflow).not.toContain(': write');
   });
 
-  it('only interpolates allowlisted expressions', () => {
-    const bodies = [...workflow.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((m) => (m[1] ?? '').trim());
-    expect(bodies.length).toBeGreaterThan(0);
-    for (const body of bodies) expect(ALLOWED_EXPRESSIONS, body).toContain(body);
+  it('finds the workflow expressions (the scan cannot pass on an empty list)', () => {
+    expect(scan.expressions.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('passes the aggregate result to the shell only through env', () => {
-    expect(workflow).toContain('RESULT: ${{ needs.test.result }}');
-    expect(workflow).toContain('test "$RESULT" = success');
-    const runLines = workflow.split('\n').filter((line) => line.trim().startsWith('run:'));
-    for (const line of runLines) expect(line).not.toContain('${{');
+  it('never puts an expression in shell code, a run line or a run block', () => {
+    const inRunCode = scan.expressions.filter((use) => use.key === 'run' || use.inRunBlock);
+    expect(inRunCode.map((use) => `line ${String(use.line)}: ${use.text.trim()}`)).toEqual([]);
+  });
+
+  it('only uses an allowlisted expression under the key where it is safe (EXPRESSION_RULES)', () => {
+    for (const use of scan.expressions) {
+      const allowed = EXPRESSION_RULES.some((rule) => matchesRule(use, rule));
+      expect(
+        allowed,
+        `line ${String(use.line)}: ${use.expr} under key ${use.key} (parent ${use.parentKey})`,
+      ).toBe(true);
+    }
+  });
+
+  it('checks every needed job through env in the aggregate ci job', () => {
+    const ci = scan.jobs.ci;
+    expect(ci, 'the aggregate ci job').toBeDefined();
+    const jobLines = ci?.lines ?? [];
+    expect(jobLines).toContain('    if: always()');
+
+    const others = Object.keys(scan.jobs)
+      .filter((id) => id !== 'ci')
+      .sort();
+    expect(others.length).toBeGreaterThan(0);
+    const needsLine = jobLines.find((line) => /^ {4}needs:/.test(line)) ?? '';
+    const needs = [...(/\[(.*)\]/.exec(needsLine)?.[1] ?? '').split(',')]
+      .map((id) => id.trim())
+      .filter((id) => id !== '')
+      .sort();
+    expect(needs).toEqual(others);
+
+    const runLines = jobLines.filter((line) => line.trim().startsWith('run:'));
+    expect(runLines).toHaveLength(1);
+    for (const id of needs) {
+      const bound = scan.expressions.filter(
+        (use) => use.job === 'ci' && use.parentKey === 'env' && use.expr === `needs.${id}.result`,
+      );
+      expect(bound, `needs.${id}.result bound to an env variable`).toHaveLength(1);
+      expect(runLines[0], id).toContain(`"$${bound[0]?.key ?? '?'}" = success`);
+    }
   });
 
   it('keeps the hardening settings, the pinned action majors and the aggregate job', () => {
@@ -74,7 +138,6 @@ describe('ci workflow', () => {
       'actions/checkout@v7',
       'actions/setup-node@v7',
       'if: always()',
-      'needs: [test]',
       'name: ci',
     ]) {
       expect(workflow, needle).toContain(needle);
@@ -84,6 +147,7 @@ describe('ci workflow', () => {
 
   it('uses only the plain push and pull_request triggers and carries no token or registry config', () => {
     expect(workflow).toMatch(/^on:\n {2}push:\n {2}pull_request:\n/m);
+    expect(scan.triggers).toEqual(['push', 'pull_request']);
     for (const literal of FORBIDDEN) expect(workflow, literal).not.toContain(literal);
   });
 
