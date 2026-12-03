@@ -3,12 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "description": "Read-only MCP server for the Monobank Personal API",
+  "license": "MIT",
+  "mcpName": "io.github.bateikoEd/monobank-mcp",
   "type": "module",
   "bin": {
     "monobank-mcp": "dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22"

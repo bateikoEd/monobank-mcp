@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { policyProblems } from './package-policy.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -30,21 +31,8 @@ const PACK_TIMEOUT_MS = 120_000;
 const INSTALL_TIMEOUT_MS = 180_000;
 const HANDSHAKE_TIMEOUT_MS = 60_000;
 
-// D-14: the tarball content policy is data, so Phase 6 extends it in one place. Phase 6 adds
-// README, LICENSE, SECURITY.md and CHANGELOG to ALLOW (npm always packs README and LICENSE).
-const REQUIRED = ['package.json', 'dist/index.js'];
-const ALLOW = [/^package\.json$/, /^dist\/.+\.js$/, /^dist\/.+\.js\.map$/];
-const DENY = [
-  /^src\//,
-  /^test\//,
-  /^scripts\//,
-  /^\.planning\//,
-  /^\.claude\//,
-  /^\.github\//,
-  /(^|\/)\.env/,
-  /\.tgz$/,
-  /tsconfig/,
-];
+// D-14, D-16: the tarball content policy (REQUIRED, ALLOW, DENY) is data in scripts/package-policy.mjs,
+// shared with the container check so npm and the image agree on what ships.
 const ABSOLUTE_SOURCE = /^(\/|[A-Za-z]:[\\/]|file:)/;
 
 class CheckFailure extends Error {}
@@ -137,14 +125,7 @@ function run(command, args, { cwd, env, timeoutMs, label }) {
 
 /** Policy over the `npm pack --json` file list, run before the install so it costs no network. */
 function checkPolicy(paths) {
-  const problems = [];
-  for (const required of REQUIRED) {
-    if (!paths.includes(required)) problems.push(`missing required path ${required}`);
-  }
-  for (const path of paths) {
-    if (DENY.some((rule) => rule.test(path))) problems.push(`denied path ${path}`);
-    else if (!ALLOW.some((rule) => rule.test(path))) problems.push(`path not allowed ${path}`);
-  }
+  const problems = policyProblems(paths);
   if (problems.length > 0) fail('unexpected tarball content', problems.join('; '));
 }
 
