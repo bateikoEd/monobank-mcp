@@ -166,7 +166,32 @@ Plans:
   3. User can find LICENSE, SECURITY.md and CHANGELOG in the repository and in the published package
   4. Maintainer can merge conventional commits and get a release-please release PR, and merging it publishes to npm through OIDC trusted publishing with no long-lived npm token
   5. User can find the server in the official MCP Registry through its `server.json` and `mcpName`
-**Plans**: TBD
+  6. User can run the server from the container image `ghcr.io/bateikoed/monobank-mcp` with `docker run -i --rm`; it runs the stdio server as a non-root user, and the token reaches it only at run time through `-e MONOBANK_TOKEN`, never in an image layer
+**Plans**: 9 plans
+
+Plans:
+**Wave 1**
+- [ ] 06-01-PLAN.md — Carryover before any publish job: output collected on close (WR-01), non-empty expected list (WR-03), signal cleanup (WR-02), date-stable smoke window (IN-02), workflow scanner and per-key expression guard (WR-04), SERVER_VERSION release-please marker
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 06-02-PLAN.md — Blocking checkpoint for npm scope ownership and the LICENSE holder; MIT LICENSE, mcpName and files shipped through a shared tarball policy; SECURITY.md (private vulnerability reporting) and the release-please-owned CHANGELOG seeded at 0.1.0
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 06-03-PLAN.md — Publishable 0.1.0 metadata (private removed, repository, publishConfig, prepublishOnly, lockfile, serverInfo) and server.json with npm and OCI packages plus the image-tag sync script
+- [ ] 06-04-PLAN.md — Docker: multi-stage non-root Dockerfile installing the npm tarball, allowlist .dockerignore, smoke override over docker run -i --rm, container-check with a build-argument token canary, CI container job
+- [ ] 06-05-PLAN.md — README.md (npx and Docker for Claude Desktop, Claude Code, PATH workaround, security, troubleshooting) and README.uk.md, with snippet-safety and parity tests
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 06-06-PLAN.md — Release-PR CI decision; release-please config and manifest with a bump simulation; SHA-pinned release.yml with read-only verify, OIDC-only publish-npm and multi-arch GHCR publish-image, locked by a guard test
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 06-07-PLAN.md — Runbook 1: history decision, pre-flight gate and gitleaks scan, user-run token search, v0.1.0 baseline release and merge-commit merge to master (still private)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 06-08-PLAN.md — Runbook 2: repository public with private vulnerability reporting, manual 0.1.0 npm publish proven by a registry smoke, first automated release 0.1.1 through the trusted publisher with provenance and the first GHCR image
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 06-09-PLAN.md — Runbook 3: OIDC outcome decision, GHCR public and published-image checks, server.json sync and MCP Registry listing, branch protection requiring ci (closes the Phase 5 override)
 
 ## Progress
 
@@ -180,4 +205,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 8/8 | Complete    | 2026-12-03 |
 | 5. Hardening and CI Gate | 5/5 | Complete    | 2026-12-03 |
-| 6. Open-Source Release | 0/TBD | Not started | - |
+| 6. Open-Source Release | 0/9 | Planned | - |
