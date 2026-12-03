@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assertSafeChildEnv, childEnv } from '../helpers/child-env.js';
-import { createServerTransport, runRawSession } from '../helpers/spawn.js';
+import { createServerTransport, runNodeScript, runRawSession } from '../helpers/spawn.js';
 
 // F-9, T-03-11: the harness, not each test author, keeps a token away from the real Monobank API.
 // These tests never put a real token anywhere: CANARY is made up, and no case below starts a
@@ -115,6 +115,24 @@ describe('spawn guard', () => {
     it('createServerTransport returns an unstarted transport for a safe env', () => {
       const transport = createServerTransport({});
       expect(transport.pid).toBeNull();
+    });
+
+    describe('runNodeScript', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it('gives the child only PATH, so no parent variable reaches it (F6)', async () => {
+        // A made-up name and value, never a token.
+        vi.stubEnv('SPAWN_ENV_LEAK_SENTINEL', 'sentinel-0001');
+        const fixture = fileURLToPath(new URL('../fixtures/print-env-keys.mjs', import.meta.url));
+        const { stdout, exitCode } = await runNodeScript(fixture);
+        expect(exitCode).toBe(0);
+        const names = JSON.parse(stdout.trim()) as string[];
+        expect(names).toContain('PATH');
+        expect(names).not.toContain('SPAWN_ENV_LEAK_SENTINEL');
+        expect(names).not.toContain('MONOBANK_TOKEN');
+      });
     });
   });
 

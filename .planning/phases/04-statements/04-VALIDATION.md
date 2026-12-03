@@ -52,7 +52,7 @@ created: "2026-12-02"
 
 ### Nyquist audit additions (2026-12-03)
 - `test/unit/dates-lazy.test.ts` (F5): the Kyiv formatter is not built at import and is built once on first use; `STATEMENT_CACHE_MAX_ENTRIES = 20` is pinned at the source (not observable through the client: the 60 s limiter and the 900 s stale window keep at most 15 keys alive; eviction itself is covered in `cache.test.ts`).
-- Open implementation follow-ups from `04-SECURITY.md`, not test gaps and not fixed here: F1 (ISO-instant dates not calendar-validated: `2026-02-30T00:00:00Z`, `2026-02-30T00:00:00+02:00`, `2026-04-31T10:00Z`, `2026-01-01T24:00:00Z` are accepted and roll over), F2 (wording in `04-LIVE-VERIFICATION.md` row S8), F3 (error text says "Nothing was sent" when the renderer throws on a no-time-zone runtime), F4 (limiter slot acquired before `statementPath` validation), F6 (`runNodeScript` env).
+- Implementation follow-ups from `04-SECURITY.md`, resolved by quick task 261203-ahv (2026-12-03): F1 (ISO instants are calendar-validated before `Date.parse`; `2026-02-30T00:00:00Z`, `2026-02-30T00:00:00+02:00`, `2026-04-31T10:00Z`, `2026-01-01T24:00:00Z` and `2027-02-29T12:00:00Z` are rejected; proven in `test/unit/dates.test.ts`, `test/unit/statement-range.test.ts`, `test/unit/get-statement.test.ts`), F2 (row S8 of `04-LIVE-VERIFICATION.md` reworded), F3 (the Kyiv formatter is built in `run()` before `getStatement`; proven in `test/unit/get-statement-no-tz.test.ts`), F4 (`statementPath` runs before `acquire`; proven in `test/unit/client-statement.test.ts`), F6 (`runNodeScript` passes only PATH; proven in `test/unit/spawn-guard.test.ts`).
 
 ---
 

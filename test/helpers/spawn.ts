@@ -125,7 +125,11 @@ export function runNodeScript(
   scriptPath: string,
 ): Promise<{ stdout: string; exitCode: number | null }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [scriptPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+    // F6: a PATH-only env, like runRawSession, so no parent secret reaches the child by default.
+    const child = spawn(process.execPath, [scriptPath], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { PATH: process.env.PATH ?? '' },
+    });
     let stdout = '';
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
