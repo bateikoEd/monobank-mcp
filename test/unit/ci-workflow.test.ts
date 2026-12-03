@@ -100,6 +100,42 @@ describe('ci workflow', () => {
     }
   });
 
+  it('has exactly the test, container and ci jobs', () => {
+    expect(Object.keys(scan.jobs).sort()).toEqual(['ci', 'container', 'test']);
+  });
+
+  it('builds and checks the image in a container job that never pushes (D-05, D-06)', () => {
+    const job = scan.jobs.container;
+    expect(job, 'the container job').toBeDefined();
+    const lines = job?.lines ?? [];
+    const text = lines.join('\n');
+    expect(lines).toContain('    runs-on: ubuntu-latest');
+    expect(lines).toContain('    timeout-minutes: 20');
+    expect(lines.some((line) => /^ {4}permissions:/.test(line))).toBe(false);
+    const steps = lines.map((line) => line.trim()).filter((line) => /^(uses|run):/.test(line));
+    expect(steps).toEqual([
+      'uses: actions/checkout@v7',
+      'uses: actions/setup-node@v7',
+      'run: node scripts/container-check.mjs monobank-mcp:ci',
+      'run: node scripts/smoke.mjs -- docker run -i --rm monobank-mcp:ci',
+    ]);
+    for (const needle of ['persist-credentials: false', 'node-version: 24', 'check-latest: true']) {
+      expect(text, needle).toContain(needle);
+    }
+    for (const forbidden of [
+      'npm ci',
+      ': write',
+      'docker login',
+      'docker push',
+      'docker/',
+      'buildx',
+      'qemu',
+      'push: true',
+    ]) {
+      expect(text, forbidden).not.toContain(forbidden);
+    }
+  });
+
   it('checks every needed job through env in the aggregate ci job', () => {
     const ci = scan.jobs.ci;
     expect(ci, 'the aggregate ci job').toBeDefined();
@@ -109,7 +145,7 @@ describe('ci workflow', () => {
     const others = Object.keys(scan.jobs)
       .filter((id) => id !== 'ci')
       .sort();
-    expect(others.length).toBeGreaterThan(0);
+    expect(others).toEqual(['container', 'test']);
     const needsLine = jobLines.find((line) => /^ {4}needs:/.test(line)) ?? '';
     const needs = [...(/\[(.*)\]/.exec(needsLine)?.[1] ?? '').split(',')]
       .map((id) => id.trim())

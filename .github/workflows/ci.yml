@@ -50,14 +50,34 @@ jobs:
       - name: Packed tarball check
         run: npm run pack-check
 
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          check-latest: true
+      - name: Container check
+        run: node scripts/container-check.mjs monobank-mcp:ci
+      - name: Container smoke
+        run: node scripts/smoke.mjs -- docker run -i --rm monobank-mcp:ci
+
   ci:
     name: ci
     if: always()
-    needs: [test]
+    needs: [test, container]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every test leg must succeed
+      - name: Every job must succeed
         env:
-          RESULT: ${{ needs.test.result }}
-        run: test "$RESULT" = success
+          TEST_RESULT: ${{ needs.test.result }}
+          CONTAINER_RESULT: ${{ needs.container.result }}
+        run: test "$TEST_RESULT" = success && test "$CONTAINER_RESULT" = success
