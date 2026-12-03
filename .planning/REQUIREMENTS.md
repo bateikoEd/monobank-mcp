@@ -53,7 +53,7 @@
 
 - [ ] **PKG-01**: Package is published as `@bateikoed/monobank-mcp` with a `monobank-mcp` bin and runs via `npx`
 - [x] **PKG-02**: GitHub Actions runs lint, typecheck, test and build, plus a packed-tarball `npx` check
-- [ ] **PKG-03**: README documents Claude Desktop and Claude Code setup, the PATH workaround, security notes and troubleshooting
+- [x] **PKG-03**: README documents Claude Desktop and Claude Code setup, the PATH workaround, security notes and troubleshooting
 - [x] **PKG-04**: LICENSE, SECURITY.md and CHANGELOG are present
 - [ ] **PKG-05**: Releases are automated with release-please and npm trusted publishing (OIDC) after a manual first publish
 - [ ] **PKG-06**: The server is listed in the official MCP Registry via `server.json` and `mcpName`
@@ -121,7 +121,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TEST-04 | Phase 5 | Complete |
 | PKG-02 | Phase 5 | Complete |
 | PKG-01 | Phase 6 | Pending |
-| PKG-03 | Phase 6 | Pending |
+| PKG-03 | Phase 6 | Complete |
 | PKG-04 | Phase 6 | Complete |
 | PKG-05 | Phase 6 | Pending |
 | PKG-06 | Phase 6 | Pending |

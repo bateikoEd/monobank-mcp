@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v0.1.0
 current_phase: 6
 current_phase_name: Open-Source Release
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 06-04-PLAN.md
-last_updated: "2026-12-03T17:44:31.965Z"
+stopped_at: Completed 06-05-PLAN.md
+last_updated: "2026-12-03T17:49:54.934Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 6 execution started
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 37
-  completed_plans: 32
+  completed_plans: 33
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 6 (Open-Source Release) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 6 execution started
@@ -73,6 +73,7 @@ Progress: [████████░░] 83%
 | Phase 06 P02 | 8min | 3 tasks | 8 files |
 | Phase 06 P03 | 7 min | 2 tasks | 7 files |
 | Phase 06 P04 | 15min | 3 tasks | 7 files |
+| Phase 06 P05 | 12 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-02: scope @bateikoed confirmed by user, LICENSE holder Eduard Bateiko; MIT and mcpName io.github.bateikoEd/monobank-mcp committed; tarball policy shared in scripts/package-policy.mjs
 - [Phase 06]: 06-03: MONOBANK_TOKEN declared once per package entry in server.json (schema has environmentVariables only per package); isRequired true; npm entry kept first for release-please
 - [Phase 06]: 06-04: image installs its own npm pack tarball (equivalent content, not the release artifact); container-check canary build-arg proves the token never reaches a layer
+- [Phase 06]: 06-05: Claude Code commands use the single-quoted -e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}' reference so the token never reaches argv, shell history or ~/.claude.json; readme.test.ts enforces it
+- [Phase 06]: 06-05: Every pinned @bateikoed/monobank-mcp@x.y.z in README.md and README.uk.md sits inside a release-please marker block (four blocks each); README.md is REQUIRED in the tarball policy
 
 ### Pending Todos
 
@@ -129,6 +132,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T17:44:31.602Z
-Stopped at: Completed 06-04-PLAN.md
+Last session: 2026-12-03T17:49:54.569Z
+Stopped at: Completed 06-05-PLAN.md
 Resume file: None
