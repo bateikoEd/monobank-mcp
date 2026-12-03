@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v0.1.0
 current_phase: 6
 current_phase_name: Open-Source Release
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-12-03T17:37:35.678Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-12-03T17:40:22.271Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 6 execution started
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 37
-  completed_plans: 30
+  completed_plans: 31
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 6 (Open-Source Release) — EXECUTING
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 6 execution started
@@ -71,6 +71,7 @@ Progress: [████████░░] 83%
 | Phase 02 P05 | 25min | 3 tasks | 8 files |
 | Phase 06 P01 | 10min | 3 tasks | 9 files |
 | Phase 06 P02 | 8min | 3 tasks | 8 files |
+| Phase 06 P03 | 7 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-01: workflow scanner treats run block scalars and run continuation lines as run code; expressions allowed only under the YAML key where they are safe (EXPRESSION_RULES)
 - [Phase 06]: 06-01: PKG-01 and PKG-05 left open after plan 01; it delivers Phase 5 carryover fixes and the SERVER_VERSION marker, not publish or release automation
 - [Phase 06]: 06-02: scope @bateikoed confirmed by user, LICENSE holder Eduard Bateiko; MIT and mcpName io.github.bateikoEd/monobank-mcp committed; tarball policy shared in scripts/package-policy.mjs
+- [Phase 06]: 06-03: MONOBANK_TOKEN declared once per package entry in server.json (schema has environmentVariables only per package); isRequired true; npm entry kept first for release-please
 
 ### Pending Todos
 
@@ -125,6 +127,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T17:37:32.501Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-12-03T17:40:21.914Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None
