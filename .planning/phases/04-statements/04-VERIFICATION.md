@@ -1,6 +1,6 @@
 ---
 phase: 04-statements
-verified: 2026-12-03T00:50:00Z
+verified: 2026-12-03T05:53:33Z
 status: passed
 score: 5/5 must-haves verified
 covered_files:
@@ -34,22 +34,50 @@ covered_files:
   - src/server.ts
   - src/tools/define-tool.ts
   - src/tools/get-statement.ts
-covered_digest: "v4:sha256:7f5cdaa1980c0bcef7e007e0ea574f965abd217851c353f27686b862cc67340a"
+  - test/helpers/spawn.ts
+covered_digest: "v4:sha256:5131e86082f1990ad8e629e72323a874509cfcecf6763ffea220f6310f2e15e9"
 behavior_unverified: 0
 overrides_applied: 0
 human_verification: []
+re_verification:
+  previous_status: passed
+  previous_score: 5/5
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
+  reason: "quick task 261203-ahv changed verified source (dates.ts, client.ts, get-statement.ts, test/helpers/spawn.ts)"
 ---
 
 # Phase 4: Statements Verification Report
 
 **Phase Goal:** A user can ask Claude for transactions on an account or jar over a date range and get trustworthy, complete-or-clearly-truncated results that are safe to read
-**Verified:** 2026-12-03
-**Status:** human_needed (all automated and behavioural checks pass; only the user-deferred live checks remain)
-**Re-verification:** No, initial verification
+**Verified:** 2026-12-03 (re-verified at 05:53Z after quick task 261203-ahv, HEAD 148d759)
+**Status:** passed (all automated and behavioural checks pass; the live real-token checks are deferred by the user, see Disposition)
+**Re-verification:** Yes, after quick task 261203-ahv (Phase 4 security audit fixes F1-F4 and F6). No prior gaps; the previous status was passed.
 
 ## Method
 
 SUMMARY claims were not used as evidence. The verifier read the source, ran every gate with `MONOBANK_TOKEN` unset, and wrote an independent scratch driver outside the repo (`.../scratchpad/lib.mjs`, `scenarios.mjs`, `extra.mjs`). The driver spawns the built `dist/index.js` over raw JSON-RPC with a made-up canary token against a loopback fake upstream that logs every request (URL and headers). 289 behavioural checks across about 43 spawned sessions ran, 0 failed (one real-time 61 s wait for the cursor flow; clock-skew preload `--require` for the stale/TTL scenarios, child env built from PATH only). The real Monobank API was never contacted and no real token was read or used.
+
+## Re-verification (2026-12-03, after quick task 261203-ahv)
+
+The quick task changed verified source: `src/domain/dates.ts` (ISO-instant calendar validation before `Date.parse`), `src/monobank/client.ts` (statement path built and validated before the limiter `acquire`), `src/tools/get-statement.ts` (`formatKyivDate(nowMs)` touched in `run()` before `getStatement`), `test/helpers/spawn.ts` (`runNodeScript` PATH-only env). The source diff was read directly, `dist/` was rebuilt, every gate was re-run with `MONOBANK_TOKEN` unset, and the earlier scratch drivers (`scenarios.mjs`, `extra.mjs`) were re-run unchanged against the rebuilt server, plus a new driver `f1.mjs` (all in the session scratchpad, outside the repo; raw JSON-RPC, canary token, loopback fake upstream with request log; no real token, no real api.monobank.ua).
+
+| Check | Result |
+| ----- | ------ |
+| Previous drivers (`scenarios.mjs` + `extra.mjs`) | 284 + 5 checks, 0 failed (includes the 61 s real-time cursor wait, 500-item cursor, stale rules, 429 cooling of both buckets, hostile-text neutralisation, error paths with the canary echoed by the fake) |
+| `f1.mjs` | 99 checks, 0 failed |
+| The four rejected ISO inputs (`2026-02-30T00:00:00Z`, `2026-02-30T00:00:00+02:00`, `2026-04-31T10:00Z`, `2026-01-01T24:00:00Z`) plus 10 more impossible instants (2027-02-29, month 13, month 00, day 00, minute 60, second 60, 06-31 with ms, 11-31 with offset, 2100-02-29, `T24:00`), each as `from` and as `to` | all rejected with "not understood" and "Nothing was sent to Monobank"; ZERO upstream requests; the next valid call went upstream (no limiter slot spent) and a later rejected input still said "not understood" rather than a limiter error |
+| Valid ISO instants still accepted | past leap day `2024-02-29` (Z and `+02:00`), `T23:59:59Z`, `T00:00Z` without seconds, milliseconds, negative offset, month ends: all accepted with exact wire seconds; `2028-02-29T12:00:00Z` accepted as `to` (clamped to now) and, as `from`, rejected only as "future" (a valid date, not "not understood") |
+| 2,682,000 s boundary | exactly 2,682,000 s accepted and sent with `to - from = 2682000`; +1 s rejected (Z and `+03:00` forms) naming 2682001 and 2682000, zero requests |
+| F4 path before `acquire`, built `dist/monobank/client.js` with a stub fetch | 7 invalid paths (slash, `..`, query, empty, negative from, non-integer to, open-ended bad account) throw RangeError, fetch never called; the valid request right after is served (slot unspent); a different request inside the window fails fast with no fetch |
+| F3 no-time-zone runtime (preload makes every `Intl.DateTimeFormat` with a `timeZone` throw), Unix-seconds range | error result, ZERO statement requests, text says "Nothing was sent to Monobank", which is true; canary absent. (A first run of this scratch scenario failed because the stub only threw for `Europe/Kyiv` and the code falls back to `Europe/Kiev`; the stub, not the server, was wrong, and the corrected run passed.) |
+| Canary on stdout, stderr and results | absent on success, 429, 500, 502 HTML, non-JSON 200, malformed shape, empty body, 400, 403 JSON, 403 HTML (fake echoes the canary in every error body); stdout pure JSON-RPC in every session |
+| X-Token | `/bank/currency` carried no `X-Token` or auth-like header; every `/personal/*` request carried the canary |
+| Anti-regression read of the diff | `validCalendar` runs before `Date.parse` on the ISO branch; `statementPath` is the line before `limiter.acquire`; `formatKyivDate(nowMs)` sits between the unknown-account check and `getStatement`; `runNodeScript` env is `{ PATH }` only; `src/errors.ts` text unchanged; all five success criteria re-confirmed through the unchanged drivers |
+| Structural | SDK imported only in `src/index.ts`, `src/server.ts`, `src/tools/register.ts`; exactly 2 runtime dependencies (`@modelcontextprotocol/server`, `zod`); no `console.log` in `src`; `process.env` only in `config.ts` and `index.ts` (other hits are comments); no float money math (the only `Math.round` is the Kyiv UTC-offset seconds computation in `dates.ts`, unchanged, not money); no TBD/FIXME/TODO/HACK in `src` or `test`; spawn guard intact (`assertSafeChildEnv` in `test/helpers/spawn.ts`, `test/unit/spawn-guard.test.ts` 30 tests pass); `.claude/CLAUDE.md` and `.planning/config.json` not touched by the quick task (last commit touching CLAUDE.md is 747483a; the uncommitted diff is unrelated) |
+
+No regressions and no new gaps. T-04-02 (ISO rollover) is closed in the built server, not only in unit tests.
 
 ## Gates (env -u MONOBANK_TOKEN)
 
@@ -58,7 +86,7 @@ SUMMARY claims were not used as evidence. The verifier read the source, ran ever
 | `npm run typecheck` | pass |
 | `npm run lint` | pass |
 | `npm run format:check` | pass |
-| `npm test` | pass: 36 files, 891 tests |
+| `npm test` | pass: 38 files, 920 tests (re-run after the quick task; the original run had 36 files, 891 tests) |
 | `npm run build` | pass |
 | `npm run smoke` (Inspector CLI, tools/list) | pass, exit 0 |
 
@@ -134,7 +162,7 @@ Whether the real `currencyCode` is the transaction currency (F1 is a defensive r
 
 ### Disposition (2026-12-03, orchestrator, under the user's standing instruction "later I will come back with token and validate the phases")
 
-The phase is closed on the automated and behavioural evidence above (289 scripted checks against the built server with a made-up canary token and a loopback fake upstream, 891 tests). The items below need the user's own Monobank token and are **deferred, not passed**. Nothing here was observed against the real personal API or in a real client with a token. They sit together with the still-pending Phase 2 and Phase 3 real-client and live checks. Results go into `04-LIVE-VERIFICATION.md`.
+The phase is closed on the automated and behavioural evidence above (383 scripted checks in the latest run, 284 plus 5 plus 99 from the three scratch drivers, against the built server with a made-up canary token and a loopback fake upstream; 920 tests). The items below need the user's own Monobank token and are **deferred, not passed**. Nothing here was observed against the real personal API or in a real client with a token. They sit together with the still-pending Phase 2 and Phase 3 real-client and live checks. Results go into `04-LIVE-VERIFICATION.md`.
 
 ### Human Verification Required (deferred by the user)
 
@@ -152,7 +180,7 @@ The phase is closed on the automated and behavioural evidence above (289 scripte
 
 ### Gaps Summary
 
-None. Every roadmap success criterion and every additional check in the verification brief holds against the built server, independently of the in-repo test suite (which also passes, 891 tests). The phase is `human_needed` only because the user-deferred live checks are open items.
+None. Every roadmap success criterion and every additional check in the verification brief holds against the built server, independently of the in-repo test suite (which also passes, 920 tests). The phase status is `passed` on the automated and behavioural evidence; the user-deferred live checks are recorded in Disposition and in `04-LIVE-VERIFICATION.md`, not as gaps.
 
 ---
 
