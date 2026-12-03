@@ -57,7 +57,7 @@
 - [x] **PKG-04**: LICENSE, SECURITY.md and CHANGELOG are present
 - [ ] **PKG-05**: Releases are automated with release-please and npm trusted publishing (OIDC) after a manual first publish
 - [ ] **PKG-06**: The server is listed in the official MCP Registry via `server.json` and `mcpName`
-- [ ] **PKG-07**: A minimal multi-stage non-root Dockerfile and `.dockerignore` ship a stdio container image (token only via `-e MONOBANK_TOKEN`, never in image layers), the container is verified by reusing the smoke and pack-check scripts, and the README documents `docker run -i --rm` setup next to `npx`
+- [x] **PKG-07**: A minimal multi-stage non-root Dockerfile and `.dockerignore` ship a stdio container image (token only via `-e MONOBANK_TOKEN`, never in image layers), the container is verified by reusing the smoke and pack-check scripts, and the README documents `docker run -i --rm` setup next to `npx`
 
 ## v2 Requirements
 
@@ -125,7 +125,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PKG-04 | Phase 6 | Complete |
 | PKG-05 | Phase 6 | Pending |
 | PKG-06 | Phase 6 | Pending |
-| PKG-07 | Phase 6 | Pending |
+| PKG-07 | Phase 6 | Complete |
 
 **Coverage:**
 - v1 requirements: 33 total

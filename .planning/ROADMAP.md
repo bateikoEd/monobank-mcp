@@ -167,7 +167,7 @@ Plans:
   4. Maintainer can merge conventional commits and get a release-please release PR, and merging it publishes to npm through OIDC trusted publishing with no long-lived npm token
   5. User can find the server in the official MCP Registry through its `server.json` and `mcpName`
   6. User can run the server from the container image `ghcr.io/bateikoed/monobank-mcp` with `docker run -i --rm`; it runs the stdio server as a non-root user, and the token reaches it only at run time through `-e MONOBANK_TOKEN`, never in an image layer
-**Plans**: 3/9 plans executed
+**Plans**: 4/9 plans executed
 
 Plans:
 **Wave 1**
@@ -178,7 +178,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 06-03-PLAN.md — Publishable 0.1.0 metadata (private removed, repository, publishConfig, prepublishOnly, lockfile, serverInfo) and server.json with npm and OCI packages plus the image-tag sync script
-- [ ] 06-04-PLAN.md — Docker: multi-stage non-root Dockerfile installing the npm tarball, allowlist .dockerignore, smoke override over docker run -i --rm, container-check with a build-argument token canary, CI container job
+- [x] 06-04-PLAN.md — Docker: multi-stage non-root Dockerfile installing the npm tarball, allowlist .dockerignore, smoke override over docker run -i --rm, container-check with a build-argument token canary, CI container job
 - [ ] 06-05-PLAN.md — README.md (npx and Docker for Claude Desktop, Claude Code, PATH workaround, security, troubleshooting) and README.uk.md, with snippet-safety and parity tests
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -205,4 +205,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 8/8 | Complete    | 2026-12-03 |
 | 5. Hardening and CI Gate | 5/5 | Complete    | 2026-12-03 |
-| 6. Open-Source Release | 3/9 | In Progress | - |
+| 6. Open-Source Release | 4/9 | In Progress | - |
