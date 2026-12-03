@@ -12,6 +12,8 @@ import {
   toToolError,
 } from '../../src/errors.js';
 import { MonobankClient } from '../../src/monobank/client.js';
+import { RateLimiter } from '../../src/monobank/rate-limiter.js';
+import type { StatementRequest } from '../../src/monobank/statement-schema.js';
 import {
   createFetchStub,
   jsonResponse,
@@ -514,6 +516,32 @@ describe('limiter', () => {
     expect(err).toMatchObject({ origin: 'local', retryAfterSeconds: 59 });
     expect(stub.calls).toHaveLength(1);
   });
+});
+
+describe('path validation before the limiter (F4)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each<[string, StatementRequest]>([
+    ['a malformed account id', { account: 'bad id!', fromSeconds: FROM, toSeconds: TO }],
+    ['a malformed account id on an open-ended range', { account: 'a/b', fromSeconds: FROM }],
+    ['a negative second', { account: 'acc-1', fromSeconds: -1, toSeconds: TO }],
+    ['a fractional second', { account: 'acc-1', fromSeconds: 1.5, toSeconds: TO }],
+  ])(
+    '%s rejects with RangeError before acquire and leaves the slot free',
+    async (_name, request) => {
+      const acquire = vi.spyOn(RateLimiter.prototype, 'acquire');
+      const { client, stub } = setup([shuffled()]);
+      await expect(client.getStatement(request)).rejects.toBeInstanceOf(RangeError);
+      expect(acquire).not.toHaveBeenCalled();
+      expect(stub.calls).toHaveLength(0);
+
+      await expect(client.getStatement(A)).resolves.toMatchObject({ stale: false });
+      expect(stub.calls).toHaveLength(1);
+      expect(acquire).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe('cooldowns', () => {

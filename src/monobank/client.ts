@@ -396,18 +396,17 @@ export class MonobankClient implements RatesSource, ClientInfoSource, StatementS
     if (start < this.#blockedUntil) {
       throw new IpBlockedError(Math.ceil((this.#blockedUntil - start) / 1000));
     }
-    // D-10: the slot is taken synchronously, before the request is built or sent. Of two different
-    // requests started together the second is refused locally, which is what serializes them.
-    this.#limiter.acquire(ENDPOINTS.statement.bucket, intervalMs);
     const openEnded = request.toSeconds === undefined;
     const to = request.toSeconds ?? Math.floor(start / 1000);
+    // F4: the path is pure and can throw, so it is built and validated before the slot is taken. An
+    // invalid path never spends the one-per-60-seconds slot.
+    const path = statementPath(request.account, request.fromSeconds, to);
+    // D-10: the slot is taken synchronously, before the request is sent. Of two different requests
+    // started together the second is refused locally, which is what serializes them.
+    this.#limiter.acquire(ENDPOINTS.statement.bucket, intervalMs);
     let body: unknown;
     try {
-      body = await getJson(
-        this.#http,
-        { ...endpoint, path: statementPath(request.account, request.fromSeconds, to) },
-        this.#token,
-      );
+      body = await getJson(this.#http, { ...endpoint, path }, this.#token);
     } catch (err) {
       // Warn lines carry numbers and a reason word only, never a body, an id or the token.
       if (err instanceof RateLimitedError) {

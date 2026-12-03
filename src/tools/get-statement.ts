@@ -119,6 +119,11 @@ export const getStatement = defineTool({
       throw new StatementInputError('account-unknown');
     }
 
+    // 5b. 04-SECURITY F3. Build the lazy Kyiv formatter here, so a runtime without time-zone data
+    //     fails before anything is sent and the internal-error text stays true. A date-only or
+    //     local-time range has already built it.
+    formatKyivDate(nowMs);
+
     // 6. The first point where a slot can be spent. An open-ended or clamped range passes undefined
     //    so the client uses its 'now' cache sentinel (F3).
     const result = await deps.statements.getStatement({
