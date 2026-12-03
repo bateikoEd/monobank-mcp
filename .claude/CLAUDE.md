@@ -218,3 +218,17 @@ Do not make direct repo edits outside a GSD workflow unless the user explicitly 
 > Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
+
+## Push Notifications
+
+Send a push notification with the `PushNotification` tool (load it with ToolSearch `select:PushNotification` if it is deferred) so the user does not have to watch the terminal:
+
+- **When work is done:** at the end of a task, a GSD phase or a long-running chain (for example discuss, plan, execute, verify), with one short line saying what finished and the outcome (passed, failed, or what is blocked).
+- **When you have a question or need input:** just before asking the user anything or stopping at a checkpoint (a `human-verify` or `human-action` gate, a decision, or a permission or access blocker), with one short line saying what is needed.
+
+Rules:
+
+- Keep it to one line, about 100 characters, with the project phase or task name first. Example: `Phase 2 verified, 209 tests pass. Ready for phase 3.`
+- Never put secrets in it: no `MONOBANK_TOKEN`, no account or balance data, no file contents.
+- One notification per stopping point. Do not send them for every subagent, wave or intermediate step, and do not repeat one for the same question.
+- If the tool is unavailable or the call fails, continue normally and do not retry in a loop.
