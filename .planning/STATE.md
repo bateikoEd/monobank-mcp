@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
+milestone: v0.1.0
 current_phase: 6
 current_phase_name: Open-Source Release
-current_plan: Not started
-status: planning
-stopped_at: Phase 6 context gathered
-last_updated: "2026-12-03T14:08:56.507Z"
+current_plan: 2
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-12-03T17:06:12.462Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 5 complete, transitioned to Phase 6
+last_activity_desc: Phase 6 execution started
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 28
-  completed_plans: 28
-  percent: 83
+  total_plans: 37
+  completed_plans: 29
 ---
 
 # Project State
@@ -23,15 +23,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Claude can securely and reliably read a user's Monobank data through well-designed MCP tools, with the personal token never leaving the user's machine.
-**Current focus:** Phase 5 — Hardening and CI Gate
+**Current focus:** Phase 6 — Open-Source Release
 
 ## Current Position
 
-Phase: 6 — Open-Source Release
-Current Plan: Not started
-Total Plans in Phase: 5
-Status: Ready to plan
-Last activity: 2026-12-03 — Phase 5 complete, transitioned to Phase 6
+Phase: 6 (Open-Source Release) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 9
+Status: Ready to execute
+Last activity: 2026-12-03 — Phase 6 execution started
 
 Progress: [████████░░] 83%
 
@@ -69,6 +69,7 @@ Progress: [████████░░] 83%
 | Phase 02 P01 | 8min | 2 tasks | 10 files |
 | Phase 02 P02 | ~15min | 3 tasks | 13 files |
 | Phase 02 P05 | 25min | 3 tasks | 8 files |
+| Phase 06 P01 | 10min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,8 @@ Recent decisions affecting current work:
 - [Phase 02]: D-05 narrowed: Intl.DisplayNames test allows KNOWN_UNRESOLVED {XAD}; currencyName falls back to the alpha code; Phase 5 re-checks on the Node 22 CI matrix
 - [Phase 02]: 02-02: tracer serves the omitted-pairs default set only; pairs filter in 02-03, 403/429 in 02-04, cache and stale in 02-05
 - [Phase 02]: 02-05: Cooldown state lives in the single MonobankClient; MalformedResponseError never serves stale data; rates cadence worded as a refresh cadence, not a request limit
+- [Phase 06]: 06-01: workflow scanner treats run block scalars and run continuation lines as run code; expressions allowed only under the YAML key where they are safe (EXPRESSION_RULES)
+- [Phase 06]: 06-01: PKG-01 and PKG-05 left open after plan 01; it delivers Phase 5 carryover fixes and the SERVER_VERSION marker, not publish or release automation
 
 ### Pending Todos
 
@@ -120,6 +123,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T14:08:56.131Z
-Stopped at: Phase 6 context gathered
-Resume file: .planning/phases/06-open-source-release/06-CONTEXT.md
+Last session: 2026-12-03T17:06:12.100Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: None
