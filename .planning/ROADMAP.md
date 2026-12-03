@@ -167,14 +167,14 @@ Plans:
   4. Maintainer can merge conventional commits and get a release-please release PR, and merging it publishes to npm through OIDC trusted publishing with no long-lived npm token
   5. User can find the server in the official MCP Registry through its `server.json` and `mcpName`
   6. User can run the server from the container image `ghcr.io/bateikoed/monobank-mcp` with `docker run -i --rm`; it runs the stdio server as a non-root user, and the token reaches it only at run time through `-e MONOBANK_TOKEN`, never in an image layer
-**Plans**: 1/9 plans executed
+**Plans**: 2/9 plans executed
 
 Plans:
 **Wave 1**
 - [x] 06-01-PLAN.md — Carryover before any publish job: output collected on close (WR-01), non-empty expected list (WR-03), signal cleanup (WR-02), date-stable smoke window (IN-02), workflow scanner and per-key expression guard (WR-04), SERVER_VERSION release-please marker
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 06-02-PLAN.md — Blocking checkpoint for npm scope ownership and the LICENSE holder; MIT LICENSE, mcpName and files shipped through a shared tarball policy; SECURITY.md (private vulnerability reporting) and the release-please-owned CHANGELOG seeded at 0.1.0
+- [x] 06-02-PLAN.md — Blocking checkpoint for npm scope ownership and the LICENSE holder; MIT LICENSE, mcpName and files shipped through a shared tarball policy; SECURITY.md (private vulnerability reporting) and the release-please-owned CHANGELOG seeded at 0.1.0
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 06-03-PLAN.md — Publishable 0.1.0 metadata (private removed, repository, publishConfig, prepublishOnly, lockfile, serverInfo) and server.json with npm and OCI packages plus the image-tag sync script
@@ -205,4 +205,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 8/8 | Complete    | 2026-12-03 |
 | 5. Hardening and CI Gate | 5/5 | Complete    | 2026-12-03 |
-| 6. Open-Source Release | 1/9 | In Progress | - |
+| 6. Open-Source Release | 2/9 | In Progress | - |
