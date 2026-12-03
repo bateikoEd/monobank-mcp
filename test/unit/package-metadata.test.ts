@@ -8,6 +8,15 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const pkg = JSON.parse(read('package.json')) as {
+  name?: string;
+  version?: string;
+  private?: boolean;
+  keywords?: string[];
+  homepage?: string;
+  bugs?: { url?: string };
+  repository?: { type?: string; url?: string };
+  publishConfig?: { access?: string };
+  scripts?: Record<string, string>;
   license?: string;
   mcpName?: string;
   files?: string[];
@@ -17,6 +26,11 @@ const pkg = JSON.parse(read('package.json')) as {
 
 // A non-space run, an at sign, then a domain with a dot.
 const EMAIL = /\S+@\S+\.\S+/;
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const lock = JSON.parse(read('package-lock.json')) as {
+  version?: string;
+  packages?: Record<string, { version?: string }>;
+};
 
 describe('package metadata', () => {
   it('declares the MIT license', () => {
@@ -34,6 +48,44 @@ describe('package metadata', () => {
   it('keeps the bin entry and the engines range', () => {
     expect(pkg.bin).toEqual({ 'monobank-mcp': 'dist/index.js' });
     expect(pkg.engines).toEqual({ node: '>=22' });
+  });
+
+  // Phase 6 (D-08, D-09, research Pattern 1, A10): the metadata the manual first publish and the
+  // later OIDC provenance publish read. No assertion pins the literal version, because
+  // release-please bumps it on every release and the release workflow runs npm test on that commit.
+  describe('publish metadata', () => {
+    it('is publishable: no private flag and a scoped public package', () => {
+      expect('private' in pkg).toBe(false);
+      expect(pkg.name).toBe('@bateikoed/monobank-mcp');
+      expect(pkg.publishConfig).toEqual({ access: 'public' });
+    });
+
+    it('has a semver version that package-lock.json repeats in both places', () => {
+      expect(pkg.version).toMatch(SEMVER);
+      expect(lock.version).toBe(pkg.version);
+      expect(lock.packages?.['']?.version).toBe(pkg.version);
+    });
+
+    it('points repository, homepage and bugs at the exact GitHub casing provenance compares', () => {
+      expect(pkg.repository).toEqual({
+        type: 'git',
+        url: 'git+https://github.com/bateikoEd/monobank-mcp.git',
+      });
+      expect(pkg.homepage).toBe('https://github.com/bateikoEd/monobank-mcp#readme');
+      expect(pkg.bugs).toEqual({ url: 'https://github.com/bateikoEd/monobank-mcp/issues' });
+    });
+
+    it('carries the discovery keywords', () => {
+      expect(pkg.keywords).toEqual(
+        expect.arrayContaining(['mcp', 'model-context-protocol', 'monobank', 'claude']),
+      );
+    });
+
+    it('rebuilds dist before a manual publish and keeps the scripts the workflow guard asserts', () => {
+      expect(pkg.scripts?.prepublishOnly).toBe('npm run build');
+      expect(pkg.scripts?.smoke).toBe('node scripts/smoke.mjs');
+      expect(pkg.scripts?.['pack-check']).toBe('node scripts/pack-check.mjs');
+    });
   });
 
   describe('LICENSE', () => {
