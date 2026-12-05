@@ -78,7 +78,7 @@ Replace `paste-your-token-here` with your token. If Claude Desktop cannot find `
 }
 ```
 
-- `-e MONOBANK_TOKEN` names the variable only. Docker copies the value from the environment that Claude Desktop sets from the `env` block, so the token never appears in the arguments, in the process list or in `docker inspect`.
+- `-e MONOBANK_TOKEN` names the variable only. Docker copies the value from the environment that Claude Desktop sets from the `env` block, so the token never appears in the arguments or in the process list, and it is not stored in the image. While the container runs, anyone who can run `docker inspect` on your machine can read it from the container environment, which is the same exposure as reading the Claude Desktop config file.
 - Run `which docker` in a terminal and use that absolute path as `command` (Claude Desktop often has a minimal PATH and cannot find a bare `docker`).
 - Pull the image once in a terminal before the first start:
 
