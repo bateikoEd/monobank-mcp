@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.5](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.4...v0.1.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* stop suggesting a literal token in the missing-token message ([d31d769](https://github.com/bateikoEd/monobank-mcp/commit/d31d769d52bcf1cf9b73d830d4028b3238c6f5fb6c7c37c75b3439f9705445d1))
+* stop suggesting a literal token in the missing-token message ([7ae7c21](https://github.com/bateikoEd/monobank-mcp/commit/7ae7c21f671a56717517a15112dff6a67e828e428fad7d2c7be0c74062ee80cf))
+
 ## [0.1.4](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.3...v0.1.4) (2026-12-05)
 
 
