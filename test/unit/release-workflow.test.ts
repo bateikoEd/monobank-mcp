@@ -91,7 +91,7 @@ const PUBLISH_NPM_STEPS = [
   'uses: actions/setup-node',
   'uses: actions/download-artifact',
   'run: |',
-  'run: npm publish --provenance --access public release-artifact/*.tgz',
+  'run: npm publish --provenance --access public ./release-artifact/*.tgz',
 ];
 
 const PUBLISH_IMAGE_STEPS = [
@@ -214,7 +214,7 @@ describe('release workflow', () => {
     }
     expect(occurrences(workflow, 'npm publish')).toBe(1);
     expect(
-      occurrences(workflow, 'npm publish --provenance --access public release-artifact/*.tgz'),
+      occurrences(workflow, 'npm publish --provenance --access public ./release-artifact/*.tgz'),
     ).toBe(1);
   });
 

@@ -122,7 +122,7 @@ jobs:
           }
           ' "$(npm --version)"
       - name: Publish with provenance
-        run: npm publish --provenance --access public release-artifact/*.tgz
+        run: npm publish --provenance --access public ./release-artifact/*.tgz
 
   # Waits for publish-npm so the image never appears for a version npm rejected. The image path is a
   # lowercase literal because the repository name has capitals and GHCR refuses those.
