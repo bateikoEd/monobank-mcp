@@ -18,9 +18,10 @@ const STEP_ORDER = [
   'run: npm run format:check',
   'run: npm test',
   'run: npm run build',
-  'run: npx --yes publint@^0.3.25',
+  'run: npx --yes publint@0.3.25',
   'run: npm run smoke',
   'run: npm run pack-check',
+  'run: npm run sync-server-json:check',
 ];
 
 // WR-04: an expression is allowed only where its key makes it safe. Nothing is ever allowed in run
@@ -112,10 +113,13 @@ describe('ci workflow', () => {
     expect(lines).toContain('    runs-on: ubuntu-latest');
     expect(lines).toContain('    timeout-minutes: 20');
     expect(lines.some((line) => /^ {4}permissions:/.test(line))).toBe(false);
-    const steps = lines.map((line) => line.trim()).filter((line) => /^(uses|run):/.test(line));
+    const steps = lines
+      .map((line) => line.trim().replace(/^- /, ''))
+      .filter((line) => /^(uses|run):/.test(line))
+      .map((line) => (line.startsWith('uses:') ? line.replace(/@.*$/, '') : line));
     expect(steps).toEqual([
-      'uses: actions/checkout@v7',
-      'uses: actions/setup-node@v7',
+      'uses: actions/checkout',
+      'uses: actions/setup-node',
       'run: node scripts/container-check.mjs monobank-mcp:ci',
       'run: node scripts/smoke.mjs -- docker run -i --rm monobank-mcp:ci',
     ]);
@@ -171,8 +175,8 @@ describe('ci workflow', () => {
       'cache: npm',
       'fail-fast: false',
       'cancel-in-progress: true',
-      'actions/checkout@v7',
-      'actions/setup-node@v7',
+      'actions/checkout@',
+      'actions/setup-node@',
       'if: always()',
       'name: ci',
     ]) {
@@ -187,8 +191,54 @@ describe('ci workflow', () => {
     for (const literal of FORBIDDEN) expect(workflow, literal).not.toContain(literal);
   });
 
+  it('pins every action to a full commit SHA with a version comment, as release.yml does (WR-09)', () => {
+    expect(scan.uses.length).toBeGreaterThanOrEqual(4);
+    for (const use of scan.uses) {
+      expect(use.ref, `line ${String(use.line)}`).toMatch(
+        /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/,
+      );
+    }
+    // The same action must carry the same SHA in both workflows, so one bot PR moves both.
+    const shaOf = (text: string): Map<string, string> =>
+      new Map(
+        scanWorkflow(text).uses.map((use) => {
+          const [name = '', sha = ''] = use.ref.split(' ')[0]?.split('@') ?? [];
+          return [name, sha] as const;
+        }),
+      );
+    const release = shaOf(
+      readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8'),
+    );
+    for (const [name, sha] of shaOf(workflow)) {
+      expect(release.get(name) ?? sha, name).toBe(sha);
+    }
+  });
+
+  it('pins the tools npx fetches to the same exact version as release.yml', () => {
+    const releaseText = readFileSync(
+      new URL('../../.github/workflows/release.yml', import.meta.url),
+      'utf8',
+    );
+    const publint = (text: string): string[] => text.match(/npx --yes publint@\S+/g) ?? [];
+    expect(publint(workflow)).toHaveLength(1);
+    expect(publint(workflow)).toEqual(publint(releaseText));
+    expect(publint(workflow)[0]).toMatch(/@\d+\.\d+\.\d+$/);
+  });
+
   it('wires the script entries the workflow calls', () => {
     expect(pkg.scripts.smoke).toBe('node scripts/smoke.mjs');
     expect(pkg.scripts['pack-check']).toBe('node scripts/pack-check.mjs');
+    expect(pkg.scripts['sync-server-json']).toBe('node scripts/sync-server-json.mjs');
+    expect(pkg.scripts['sync-server-json:check']).toBe('node scripts/sync-server-json.mjs --check');
+  });
+
+  it('checks the registry manifest on pull requests only, never on a push to master (WR-07)', () => {
+    // After a release merge master legitimately lags until the sync commit; a push check would be
+    // red on every release, while a pull request check makes the next change sync it first.
+    const step = (scan.jobs.test?.lines ?? []).join('\n');
+    expect(step).toContain(
+      "      - name: Registry manifest in sync\n        if: github.event_name == 'pull_request'\n        run: npm run sync-server-json:check",
+    );
+    expect(occurrences(workflow, 'npm run sync-server-json:check')).toBe(1);
   });
 });

@@ -224,6 +224,48 @@ describe('README', () => {
   });
 });
 
+// WR-06: `docker run -e NAME` copies the value into the container's configured environment, so
+// `docker inspect` of the running container shows it. The README must say exactly that and never
+// promise that `docker inspect` is safe.
+describe('the Docker token statement', () => {
+  const cases = [
+    {
+      path: 'README.md',
+      claimsSafe: /(?:never|not)[^.]*\bin `docker inspect`/i,
+      says: /anyone who can run `docker inspect`[^.]*can read it/,
+      notInImage: /not stored in the image/,
+    },
+    {
+      path: 'README.uk.md',
+      claimsSafe: /(?:ніколи не|не)\s+потрапляє[^.]*`docker inspect`/i,
+      says: /кожен, хто може виконати `docker inspect`[^.]*прочитає/,
+      notInImage: /не зберігається в образі/,
+    },
+  ];
+
+  it.each(cases)('$path does not claim docker inspect hides the token', (entry) => {
+    const md = read(entry.path);
+    const lines = md.split('\n').filter((line) => line.includes('`docker inspect`'));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).not.toMatch(entry.claimsSafe);
+  });
+
+  it.each(cases)(
+    '$path states the real exposure and that the image does not hold the token',
+    (entry) => {
+      const md = read(entry.path);
+      expect(md).toMatch(entry.says);
+      expect(md).toMatch(entry.notInImage);
+    },
+  );
+
+  it('the guard itself rejects the old wording (the check can fail)', () => {
+    const old =
+      'so the token never appears in the arguments, in the process list or in `docker inspect`.';
+    expect(old).toMatch(cases[0]?.claimsSafe ?? /$^/);
+  });
+});
+
 describe('README.uk.md', () => {
   const en = read('README.md');
   const uk = read('README.uk.md');

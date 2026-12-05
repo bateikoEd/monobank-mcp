@@ -1,16 +1,22 @@
 // scripts/pack-check.mjs (dev and CI only, not shipped)
 //
-// Packs the real npm tarball into a temporary directory, installs it into a second empty
-// temporary directory, starts the installed `monobank-mcp` bin with `npx --no` from there and
-// completes the MCP handshake and tools/list. Run after `npm run build`:
+// Packs the real npm tarball into a temporary directory (or, with --tarball, takes the file you
+// name), checks its content policy, installs it into a second empty temporary directory, starts the
+// installed `monobank-mcp` bin with `npx --no` from there and completes the MCP handshake and
+// tools/list. Run after `npm run build`:
 //
-//   node scripts/pack-check.mjs [--expected <file>]
+//   node scripts/pack-check.mjs [--expected <file>] [--tarball <file>]
 //
+// --tarball checks that exact file instead of packing a second one, so a release can verify the very
+// artifact it is about to publish (CR-01). The file is never modified or deleted, and its sha256 is
+// printed so two jobs can prove they looked at the same bytes.
+
 // Exit codes: 0 pass, 1 failed check, 2 refused to run (no build, bad arguments), 130 and 143 after
 // SIGINT and SIGTERM (children and temporary directories are cleaned up first).
 // Needs network access to the npm registry (the clean install resolves the runtime dependencies);
 // it is therefore a separate script and not part of `npm test` (D-18).
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -23,6 +29,8 @@ const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const ENTRY = join(ROOT, 'dist', 'index.js');
 let EXPECTED_TOOLS_PATH = join(ROOT, 'test', 'matrix', 'expected-tools.json');
+// CR-01: an absolute path to a tarball to check instead of packing one (set by --tarball).
+let TARBALL_PATH;
 const BIN_NAME = 'monobank-mcp';
 const SERVER_NAME = 'monobank-mcp';
 const PACKAGE_DIR = 'node_modules/@bateikoed/monobank-mcp';
@@ -211,21 +219,53 @@ function loadExpectedTools() {
   return [...parsed].sort();
 }
 
+const USAGE = 'usage: node scripts/pack-check.mjs [--expected <file>] [--tarball <file>]';
+
 function parseArguments(args) {
-  if (args.length === 0) return;
-  const [flag, value, ...rest] = args;
-  if (flag !== '--expected' || value === undefined || rest.length > 0) {
-    process.stderr.write('pack-check: usage: node scripts/pack-check.mjs [--expected <file>]\n');
-    process.exitCode = 2;
-    return false;
+  const seen = new Set();
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index];
+    const value = args[index + 1];
+    if (
+      (flag !== '--expected' && flag !== '--tarball') ||
+      value === undefined ||
+      value.startsWith('--') ||
+      seen.has(flag)
+    ) {
+      process.stderr.write(`pack-check: ${USAGE}\n`);
+      process.exitCode = 2;
+      return false;
+    }
+    seen.add(flag);
+    if (flag === '--expected') EXPECTED_TOOLS_PATH = resolve(value);
+    else TARBALL_PATH = resolve(value);
   }
-  EXPECTED_TOOLS_PATH = resolve(value);
+}
+
+/** The file list of a tarball, as `npm pack --json` would report it (entries live under package/). */
+async function listTarball(path, env) {
+  const result = await run('tar', ['-tzf', path], {
+    cwd: ROOT,
+    env,
+    timeoutMs: PACK_TIMEOUT_MS,
+    label: 'tar',
+  });
+  if (result.code !== 0) fail('tarball unreadable', tail(result.stderr));
+  return result.stdout
+    .split('\n')
+    .filter((line) => line !== '' && !line.endsWith('/'))
+    .map((line) => line.replace(/^package\//, ''));
 }
 
 async function main() {
   if (parseArguments(process.argv.slice(2)) === false) return;
-  if (!existsSync(ENTRY)) {
+  if (TARBALL_PATH === undefined && !existsSync(ENTRY)) {
     process.stderr.write('pack-check: dist/index.js is missing: run npm run build first\n');
+    process.exitCode = 2;
+    return;
+  }
+  if (TARBALL_PATH !== undefined && !existsSync(TARBALL_PATH)) {
+    process.stderr.write(`pack-check: the tarball ${TARBALL_PATH} does not exist\n`);
     process.exitCode = 2;
     return;
   }
@@ -240,24 +280,35 @@ async function main() {
   try {
     const env = childEnv(cacheDir);
 
-    let packed;
-    try {
-      const result = await run('npm', ['pack', '--pack-destination', packDir, '--json'], {
-        cwd: ROOT,
-        env,
-        timeoutMs: PACK_TIMEOUT_MS,
-        label: 'npm pack',
-      });
-      if (result.code !== 0) fail('pack failed', tail(result.stderr));
-      packed = JSON.parse(result.stdout)[0];
-      if (typeof packed?.filename !== 'string' || !Array.isArray(packed.files)) {
-        throw new SyntaxError('npm pack --json had no filename or files');
+    let tarball;
+    let packedPaths;
+    if (TARBALL_PATH === undefined) {
+      let packed;
+      try {
+        const result = await run('npm', ['pack', '--pack-destination', packDir, '--json'], {
+          cwd: ROOT,
+          env,
+          timeoutMs: PACK_TIMEOUT_MS,
+          label: 'npm pack',
+        });
+        if (result.code !== 0) fail('pack failed', tail(result.stderr));
+        packed = JSON.parse(result.stdout)[0];
+        if (typeof packed?.filename !== 'string' || !Array.isArray(packed.files)) {
+          throw new SyntaxError('npm pack --json had no filename or files');
+        }
+      } catch (error) {
+        if (error instanceof CheckFailure) throw error;
+        fail('pack failed', error instanceof Error ? error.message : String(error));
       }
-    } catch (error) {
-      if (error instanceof CheckFailure) throw error;
-      fail('pack failed', error instanceof Error ? error.message : String(error));
+      tarball = join(packDir, packed.filename);
+      packedPaths = packed.files.map((file) => file.path);
+    } else {
+      tarball = TARBALL_PATH;
+      packedPaths = await listTarball(tarball, env);
     }
-    const packedPaths = packed.files.map((file) => file.path);
+    process.stdout.write(
+      `pack-check: tarball sha256 ${createHash('sha256').update(readFileSync(tarball)).digest('hex')}\n`,
+    );
     checkPolicy(packedPaths);
 
     writeFileSync(
@@ -265,11 +316,12 @@ async function main() {
       JSON.stringify({ name: 'monobank-pack-check-scratch', version: '0.0.0', private: true }),
     );
     try {
-      const result = await run(
-        'npm',
-        ['install', '--no-audit', '--no-fund', join(packDir, packed.filename)],
-        { cwd: installDir, env, timeoutMs: INSTALL_TIMEOUT_MS, label: 'npm install' },
-      );
+      const result = await run('npm', ['install', '--no-audit', '--no-fund', tarball], {
+        cwd: installDir,
+        env,
+        timeoutMs: INSTALL_TIMEOUT_MS,
+        label: 'npm install',
+      });
       if (result.code !== 0) fail('install failed', tail(result.stderr));
       if (!existsSync(join(installDir, PACKAGE_DIR, 'dist', 'index.js'))) {
         fail('install failed', `${PACKAGE_DIR}/dist/index.js is missing after install`);

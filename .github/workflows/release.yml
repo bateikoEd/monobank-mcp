@@ -2,6 +2,16 @@ name: release
 
 # The file name is bound to the npm trusted publisher (D-10): do not rename it, and do not add a
 # manual or reusable-workflow trigger.
+#
+# Recovery (WR-01): release-please creates the tag and the GitHub Release before verify runs, so a
+# failed verify leaves a tag with nothing published, and a rerun of the whole workflow cannot repeat
+# it (release-please finds the release and verify is skipped). What does work:
+# - publish-npm, publish-image, verify-image or promote-image failed after verify passed: use "Re-run failed jobs"
+#   on the same run. The verified tarball artifact is kept for 7 days.
+# - verify itself failed: the version is spent. Delete the tag and the Release, fix the cause, and
+#   release again with a new version.
+# The structural fix (CI on the release PR, or draft releases published after the last job) needs a
+# token or a release-please setting that this repository has not adopted yet; see 06-REVIEW-FIX.md.
 on:
   push:
     branches: [master]
@@ -24,6 +34,8 @@ jobs:
       issues: write
     outputs:
       release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      sha: ${{ steps.rp.outputs.sha }}
     steps:
       - name: Release PR or release
         id: rp
@@ -33,7 +45,10 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   # Reruns the CI gate on the release commit and holds no write permission and no secret, so the
-  # Inspector, publint and dependency install scripts never run with credentials.
+  # Inspector, publint and dependency tooling never run with credentials. The tarball is packed right
+  # after the build, before any tool fetched at release time runs, and every later check (publint,
+  # the Inspector, pack-check, the publish dry run) looks at that same file, which is also the file
+  # that is uploaded. Install scripts are off: the build and the tests need none.
   verify:
     name: verify
     needs: release-please
@@ -42,10 +57,13 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      tarball_sha256: ${{ steps.pack.outputs.sha256 }}
     steps:
-      - name: Check out
+      - name: Check out the release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-please.outputs.sha }}
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -53,8 +71,17 @@ jobs:
           node-version: 24
           check-latest: true
           package-manager-cache: false
+      - name: Check the release commit
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
+          test -n "$TAG" || { echo "release-please gave no tag name" >&2; exit 1; }
+          test "v$VERSION" = "$TAG" || { echo "package.json version $VERSION does not match the release tag $TAG" >&2; exit 1; }
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA" || { echo "the checked-out commit is not the release commit $RELEASE_SHA" >&2; exit 1; }
       - name: Install
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
@@ -65,31 +92,39 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Pack the tarball to publish
+        id: pack
+        run: |
+          mkdir release-artifact
+          npm pack --pack-destination release-artifact
+          set -- ./release-artifact/*.tgz
+          test "$#" -eq 1
+          sha256sum "$1"
+          echo "sha256=$(sha256sum "$1" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Publint
-        run: npx --yes publint@^0.3.25
+        run: npx --yes publint@0.3.25
       - name: Inspector smoke
         run: npm run smoke
       - name: Packed tarball check
-        run: npm run pack-check
+        run: node scripts/pack-check.mjs --tarball ./release-artifact/*.tgz
+      - name: Dry-run the publish
+        run: npm publish --dry-run --access public ./release-artifact/*.tgz
       - name: Container check
         run: node scripts/container-check.mjs monobank-mcp:ci
       - name: Container smoke
         run: node scripts/smoke.mjs -- docker run -i --rm monobank-mcp:ci
-      - name: Pack the tarball to publish
-        run: |
-          mkdir release-artifact
-          npm pack --pack-destination release-artifact
       - name: Upload the tarball
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-tarball
           path: release-artifact/*.tgz
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # No checkout, no dependency install and no repository script: the only code that runs in the job
-  # that can mint an npm OIDC token is npm itself, publishing the tarball verified above. The
-  # setup-node registry input is left out on purpose (D-10).
+  # that can mint an npm OIDC token is npm itself, publishing the tarball verified above, and the
+  # digest check proves it is byte for byte the file verify packed. The setup-node registry input is
+  # left out on purpose (D-10).
   publish-npm:
     name: publish-npm
     needs: verify
@@ -110,6 +145,14 @@ jobs:
         with:
           name: npm-tarball
           path: release-artifact
+      - name: Check the tarball is the one verify packed
+        env:
+          EXPECTED_SHA256: ${{ needs.verify.outputs.tarball_sha256 }}
+        run: |
+          test -n "$EXPECTED_SHA256" || { echo "verify gave no tarball digest" >&2; exit 1; }
+          set -- ./release-artifact/*.tgz
+          test "$#" -eq 1
+          echo "$EXPECTED_SHA256  $1" | sha256sum --check -
       - name: Require npm 11.5.1 or newer for trusted publishing
         run: |
           node -e '
@@ -124,21 +167,35 @@ jobs:
       - name: Publish with provenance
         run: npm publish --provenance --access public ./release-artifact/*.tgz
 
-  # Waits for publish-npm so the image never appears for a version npm rejected. The image path is a
-  # lowercase literal because the repository name has capitals and GHCR refuses those.
+  # Waits for publish-npm so the image never appears for a version npm rejected. It pushes the
+  # version tag only; verify-image checks that exact digest and promote-image moves the minor and
+  # latest tags afterwards, so a broken image never moves latest. The image path is a lowercase
+  # literal because the repository name has capitals and GHCR refuses those.
   publish-image:
     name: publish-image
-    needs: [verify, publish-npm]
+    needs: [release-please, verify, publish-npm]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
-      - name: Check out
+      - name: Check out the release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-please.outputs.sha }}
           persist-credentials: false
+      - name: Check the release commit
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
+          test -n "$TAG" || { echo "release-please gave no tag name" >&2; exit 1; }
+          test "v$VERSION" = "$TAG" || { echo "package.json version $VERSION does not match the release tag $TAG" >&2; exit 1; }
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA" || { echo "the checked-out commit is not the release commit $RELEASE_SHA" >&2; exit 1; }
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - name: Set up Buildx
@@ -149,20 +206,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Compute image tags
+      - name: Compute the image tag
         id: meta
         run: |
           VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
-          MINOR=${VERSION%.*}
           {
             echo "version=$VERSION"
-            echo "tags<<TAGS_EOF"
-            echo "ghcr.io/bateikoed/monobank-mcp:$VERSION"
-            echo "ghcr.io/bateikoed/monobank-mcp:$MINOR"
-            echo "ghcr.io/bateikoed/monobank-mcp:latest"
-            echo "TAGS_EOF"
+            echo "tags=ghcr.io/bateikoed/monobank-mcp:$VERSION"
           } >> "$GITHUB_OUTPUT"
       - name: Build and push
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -173,3 +226,76 @@ jobs:
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
           provenance: false
           sbom: false
+
+  # Checks the image that was actually pushed, by digest, in a job with no write permission and no
+  # registry login (the image is public). amd64 runs the container check and the Inspector smoke;
+  # arm64 must be in the manifest list and must start under QEMU.
+  verify-image:
+    name: verify-image
+    needs: [release-please, publish-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DIGEST: ${{ needs.publish-image.outputs.digest }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Pull the pushed image and list its platforms
+        run: |
+          test -n "$DIGEST" || { echo "publish-image gave no image digest" >&2; exit 1; }
+          docker pull "ghcr.io/bateikoed/monobank-mcp@$DIGEST"
+          PLATFORMS=$(docker buildx imagetools inspect "ghcr.io/bateikoed/monobank-mcp@$DIGEST")
+          echo "$PLATFORMS"
+          echo "$PLATFORMS" | grep -q 'linux/amd64'
+          echo "$PLATFORMS" | grep -q 'linux/arm64'
+      - name: Container check on the pushed image
+        run: node scripts/container-check.mjs "ghcr.io/bateikoed/monobank-mcp@$DIGEST" --no-build
+      - name: Container smoke on the pushed image
+        run: node scripts/smoke.mjs -- docker run -i --rm "ghcr.io/bateikoed/monobank-mcp@$DIGEST"
+      - name: Start the arm64 image
+        run: |
+          ARCH=$(docker run --rm --platform linux/arm64 --entrypoint node "ghcr.io/bateikoed/monobank-mcp@$DIGEST" -p process.arch)
+          test "$ARCH" = "arm64"
+
+  # Moves the minor and latest tags to the digest verify-image checked. No checkout and no script.
+  promote-image:
+    name: promote-image
+    needs: [release-please, publish-image, verify-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the verified digest as minor and latest
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          DIGEST: ${{ needs.publish-image.outputs.digest }}
+        run: |
+          test -n "$TAG" || { echo "release-please gave no tag name" >&2; exit 1; }
+          test -n "$DIGEST" || { echo "publish-image gave no image digest" >&2; exit 1; }
+          VERSION=${TAG#v}
+          MINOR=${VERSION%.*}
+          docker buildx imagetools create \
+            --tag "ghcr.io/bateikoed/monobank-mcp:$MINOR" \
+            --tag "ghcr.io/bateikoed/monobank-mcp:latest" \
+            "ghcr.io/bateikoed/monobank-mcp@$DIGEST"

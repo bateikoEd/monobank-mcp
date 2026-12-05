@@ -1,0 +1,30 @@
+version: 2
+
+# Every action in release.yml and ci.yml is pinned to a full commit SHA, which only a bot refreshes.
+# Dev dependencies are grouped; the SDK, its client and zod stay ungrouped so a protocol bump gets
+# its own review. Commit prefixes follow conventional commits for release-please.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(ci)'
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        patterns:
+          - '*'
+        exclude-patterns:
+          - '@modelcontextprotocol/*'
+          - zod

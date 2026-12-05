@@ -22,11 +22,11 @@ jobs:
         node: [22, 24]
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
           check-latest: true
@@ -44,11 +44,16 @@ jobs:
       - name: Build
         run: npm run build
       - name: Publint
-        run: npx --yes publint@^0.3.25
+        run: npx --yes publint@0.3.25
       - name: Inspector smoke
         run: npm run smoke
       - name: Packed tarball check
         run: npm run pack-check
+      # release-please cannot bump the image tag inside server.json, so the manifest lags after every
+      # release until scripts/sync-server-json.mjs runs. Pull requests fail loudly until it has.
+      - name: Registry manifest in sync
+        if: github.event_name == 'pull_request'
+        run: npm run sync-server-json:check
 
   container:
     name: container
@@ -56,11 +61,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           check-latest: true

@@ -59,26 +59,52 @@ describe('Dockerfile and .dockerignore', () => {
     expect(buildStage.some((line) => /\bnpm pack\b/.test(line))).toBe(true);
   });
 
-  it('installs the tarball in the final stage from a bind mount of the build stage, production only', () => {
-    const install = finalStage.find(
-      (line) => keyword(line) === 'RUN' && /\bnpm install\b/.test(line),
+  it('installs the runtime dependencies from the lockfile, production only, with no scripts (WR-04)', () => {
+    const copy = finalStage.findIndex(
+      (line) =>
+        keyword(line) === 'COPY' &&
+        /\bpackage\.json\b/.test(line) &&
+        /\bpackage-lock\.json\b/.test(line),
     );
-    expect(install).toBeDefined();
-    expect(install).toContain('--omit=dev');
-    expect(install).toMatch(/--mount=type=bind,from=build,source=\/out,target=\/out/);
+    const install = finalStage.findIndex(
+      (line) => keyword(line) === 'RUN' && /\bnpm ci\b/.test(line),
+    );
+    expect(copy).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThan(copy);
+    const command = finalStage[install] ?? '';
+    expect(command).toContain('--omit=dev');
+    expect(command).toContain('--ignore-scripts');
+    // A resolving install would take fresh registry versions that no test saw.
+    for (const line of finalStage) {
+      if (keyword(line) === 'RUN') expect(line).not.toMatch(/\bnpm (?:install|i|add)\b/);
+    }
+  });
+
+  it('unpacks the packed tarball from a bind mount of the build stage, after the dependency install', () => {
+    const install = finalStage.findIndex(
+      (line) => keyword(line) === 'RUN' && /\bnpm ci\b/.test(line),
+    );
+    const unpack = finalStage.findIndex(
+      (line) => keyword(line) === 'RUN' && /\btar -xzf \/out\/\*\.tgz\b/.test(line),
+    );
+    expect(unpack).toBeGreaterThan(install);
+    const command = finalStage[unpack] ?? '';
+    expect(command).toMatch(/--mount=type=bind,from=build,source=\/out,target=\/out/);
+    expect(command).toContain(`node_modules/${pkg.name}`);
+    expect(command).toContain('--strip-components=1');
     expect(
       all.some((line) => ['COPY', 'ADD'].includes(keyword(line)) && /\.tgz\b/.test(line)),
     ).toBe(false);
   });
 
-  it('switches to USER node after the install and before ENTRYPOINT', () => {
+  it('switches to USER node after the install and the unpack and before ENTRYPOINT', () => {
     const indexOf = (predicate: (line: string) => boolean): number =>
       finalStage.findIndex(predicate);
-    const install = indexOf((line) => keyword(line) === 'RUN' && /\bnpm install\b/.test(line));
+    const unpack = indexOf((line) => keyword(line) === 'RUN' && /\btar -xzf\b/.test(line));
     const user = indexOf((line) => line === 'USER node');
     const entrypoint = indexOf((line) => keyword(line) === 'ENTRYPOINT');
-    expect(install).toBeGreaterThanOrEqual(0);
-    expect(user).toBeGreaterThan(install);
+    expect(unpack).toBeGreaterThanOrEqual(0);
+    expect(user).toBeGreaterThan(unpack);
     expect(entrypoint).toBeGreaterThan(user);
   });
 

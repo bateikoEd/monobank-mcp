@@ -15,9 +15,15 @@ LABEL io.modelcontextprotocol.server.name="io.github.bateikoEd/monobank-mcp" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.description="Read-only MCP server for the Monobank Personal API (stdio)"
 ENV NODE_ENV=production
-# Install the npm tarball with production dependencies only; the bind mount keeps it out of every layer.
-RUN --mount=type=bind,from=build,source=/out,target=/out \
-    npm install --prefix /app --omit=dev --ignore-scripts --no-audit --no-fund /out/*.tgz \
+WORKDIR /app
+# Runtime dependencies come from the lockfile the tests and the Inspector ran against, never from a
+# fresh registry resolution. package.json is the one the tarball carries, so both agree by construction.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
  && rm -rf /root/.npm
+# Unpack the packed npm tarball next to them; the bind mount keeps it out of every layer.
+RUN --mount=type=bind,from=build,source=/out,target=/out \
+    mkdir -p node_modules/@bateikoed/monobank-mcp \
+ && tar -xzf /out/*.tgz -C node_modules/@bateikoed/monobank-mcp --strip-components=1
 USER node
 ENTRYPOINT ["node", "/app/node_modules/@bateikoed/monobank-mcp/dist/index.js"]
