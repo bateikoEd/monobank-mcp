@@ -1,6 +1,6 @@
 {
   "name": "@bateikoed/monobank-mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Read-only MCP server for the Monobank Personal API",
   "license": "MIT",
   "mcpName": "io.github.bateikoEd/monobank-mcp",

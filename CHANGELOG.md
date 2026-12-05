@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.4](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.3...v0.1.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **docker:** install runtime dependencies from the lockfile (WR-04) ([aea5d71](https://github.com/bateikoEd/monobank-mcp/commit/aea5d71f8ee31c1111a601a0322b3d9df3d4857d7e9cc7c866f1b1923d40362e))
+* **release:** harden the release path from the Phase 6 review ([2d0a50b](https://github.com/bateikoEd/monobank-mcp/commit/2d0a50b054a9662520e388d4be20ecfe07940622f7661b73e3ae7531fb573a73))
+* **release:** let pack-check verify a named tarball (CR-01) ([2d182f3](https://github.com/bateikoEd/monobank-mcp/commit/2d182f38554677c3204925381ea82cf990e9990724136937f2f2e29831466bba))
+* **release:** publish the tarball verify packed, from the release tag (CR-01, WR-01, WR-02, WR-03) ([07a493c](https://github.com/bateikoEd/monobank-mcp/commit/07a493c2832b8a366ff234078dad7f6ff3e4ace38f0bbda62e944a2840c7c65a))
+* **release:** verify the pushed image before moving latest (WR-05) ([0dab416](https://github.com/bateikoEd/monobank-mcp/commit/0dab4168685975c9ec0aafcabc431a8cb74f0e1d3941eced13ec24f444dd9a7e))
+* **release:** wire and test the server.json sync check (WR-07) ([e78c679](https://github.com/bateikoEd/monobank-mcp/commit/e78c679688f37059c34a86a348f4e6f3b647333c6fd0e7fd65444f9479ebde75))
+
 ## [0.1.3](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.2...v0.1.3) (2026-12-05)
 
 

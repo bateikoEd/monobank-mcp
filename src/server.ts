@@ -11,7 +11,7 @@ import { registerTool } from './tools/register.js';
 // SDK seam #2 (D-02).
 export const SERVER_NAME = 'monobank-mcp';
 // release-please bumps this line through the extra-files entry (plan 06-06); version-sync.test.ts and the e2e handshake pin it to package.json.
-export const SERVER_VERSION = '0.1.3'; // x-release-please-version
+export const SERVER_VERSION = '0.1.4'; // x-release-please-version
 
 const { clientInfo, statement, currencyRates } = DOCUMENTED_LIMITS;
 
