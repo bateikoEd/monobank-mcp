@@ -42,7 +42,7 @@ monobank-mcp звертається до [Monobank Personal API](https://api.mon
   "mcpServers": {
     "monobank": {
       "command": "npx",
-      "args": ["-y", "@bateikoed/monobank-mcp@0.1.1"],
+      "args": ["-y", "@bateikoed/monobank-mcp@0.1.2"],
       "env": {
         "MONOBANK_TOKEN": "paste-your-token-here"
       }
@@ -107,7 +107,7 @@ docker pull ghcr.io/bateikoed/monobank-mcp:latest
 <!-- x-release-please-start-version -->
 
 ```bash
-claude mcp add monobank -e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}' -- npx -y @bateikoed/monobank-mcp@0.1.1
+claude mcp add monobank -e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}' -- npx -y @bateikoed/monobank-mcp@0.1.2
 ```
 
 <!-- x-release-please-end -->
@@ -137,7 +137,7 @@ claude mcp get monobank
   "mcpServers": {
     "monobank": {
       "command": "npx",
-      "args": ["-y", "@bateikoed/monobank-mcp@0.1.1"],
+      "args": ["-y", "@bateikoed/monobank-mcp@0.1.2"],
       "env": {
         "MONOBANK_TOKEN": "${MONOBANK_TOKEN}"
       }
@@ -169,7 +169,7 @@ which docker
   "mcpServers": {
     "monobank": {
       "command": "/absolute/path/to/npx",
-      "args": ["-y", "@bateikoed/monobank-mcp@0.1.1"],
+      "args": ["-y", "@bateikoed/monobank-mcp@0.1.2"],
       "env": {
         "PATH": "/absolute/path/to/node/bin:/usr/bin:/bin",
         "MONOBANK_TOKEN": "paste-your-token-here"

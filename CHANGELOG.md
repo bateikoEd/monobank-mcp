@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* let the CHANGELOG seed test survive the first release ([800103b](https://github.com/bateikoEd/monobank-mcp/commit/800103b3d4ad09e47037232b51657d7e7f2ae66296bbb480bd0c5e0393dc32c0))
+* let the CHANGELOG seed test survive the first release ([5e2d1d0](https://github.com/bateikoEd/monobank-mcp/commit/5e2d1d08c76cb7e2464a3911f950e5400ee79d22a2cb83d8bdeec109aea3305b))
+
 ## [0.1.1](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 
