@@ -29,6 +29,50 @@ const DOCKER_TIMEOUT_MS = 120_000;
 
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
 const PACKAGE_DIR = `/app/node_modules/${pkg.name}`;
+const lock = JSON.parse(readFileSync(resolve(ROOT, 'package-lock.json'), 'utf8'));
+
+// Runs inside the image: every installed package under /app/node_modules as `node_modules/...` path
+// (the same keys package-lock.json uses) and its version. Plain JavaScript in one argument.
+const LIST_INSTALLED = `
+const fs = require('node:fs');
+const path = require('node:path');
+const found = {};
+function walk(dir, key) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === '.bin') continue;
+    const sub = path.join(dir, entry.name);
+    if (entry.name.startsWith('@')) { walk(sub, key); continue; }
+    const scoped = path.basename(dir).startsWith('@') ? path.basename(dir) + '/' + entry.name : entry.name;
+    const here = key + '/' + scoped;
+    const manifest = path.join(sub, 'package.json');
+    if (fs.existsSync(manifest)) found[here] = JSON.parse(fs.readFileSync(manifest, 'utf8')).version;
+    const nested = path.join(sub, 'node_modules');
+    if (fs.existsSync(nested)) walk(nested, here + '/node_modules');
+  }
+}
+walk('/app/node_modules', 'node_modules');
+process.stdout.write(JSON.stringify(found));
+`;
+
+/** Problems between the installed runtime packages and the lockfile entries they must come from. */
+function lockProblems(installed) {
+  const problems = [];
+  const own = `node_modules/${pkg.name}`;
+  for (const [key, version] of Object.entries(installed)) {
+    if (key === own) continue;
+    const entry = lock.packages?.[key];
+    if (entry === undefined) problems.push(`${key} is installed but not in package-lock.json`);
+    else if (entry.dev === true) problems.push(`${key} is a dev dependency in the lockfile`);
+    else if (entry.version !== version)
+      problems.push(`${key} is ${version}, the lockfile has ${entry.version}`);
+  }
+  for (const [key, entry] of Object.entries(lock.packages ?? {})) {
+    if (key === '' || entry.dev === true || entry.optional === true || entry.peer === true)
+      continue;
+    if (!(key in installed)) problems.push(`${key} is in the lockfile but not installed`);
+  }
+  return problems;
+}
 
 let failures = 0;
 let checks = 0;
@@ -292,6 +336,25 @@ async function main() {
     check(
       'installed package files pass the shared tarball policy',
       problems.length === 0,
+      problems.join('; '),
+    );
+  }
+
+  const installedText = await capture('installed package list', [
+    'run',
+    '--rm',
+    '--entrypoint',
+    'node',
+    tag,
+    '-e',
+    LIST_INSTALLED,
+  ]);
+  const installed = installedText === undefined ? undefined : parseJson(installedText);
+  if (installed !== undefined) {
+    const problems = lockProblems(installed);
+    check(
+      'runtime dependencies are exactly the lockfile versions',
+      problems.length === 0 && Object.keys(installed).length > 1,
       problems.join('; '),
     );
   }
