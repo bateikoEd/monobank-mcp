@@ -42,7 +42,7 @@ Add the server to Claude Desktop's config file (see "Config file location" below
   "mcpServers": {
     "monobank": {
       "command": "npx",
-      "args": ["-y", "@bateikoed/monobank-mcp@0.1.1"],
+      "args": ["-y", "@bateikoed/monobank-mcp@0.1.2"],
       "env": {
         "MONOBANK_TOKEN": "paste-your-token-here"
       }
@@ -107,7 +107,7 @@ Add the server with the single-quoted reference form:
 <!-- x-release-please-start-version -->
 
 ```bash
-claude mcp add monobank -e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}' -- npx -y @bateikoed/monobank-mcp@0.1.1
+claude mcp add monobank -e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}' -- npx -y @bateikoed/monobank-mcp@0.1.2
 ```
 
 <!-- x-release-please-end -->
@@ -137,7 +137,7 @@ To share the setup with a team, put a project-scope `.mcp.json` in your project.
   "mcpServers": {
     "monobank": {
       "command": "npx",
-      "args": ["-y", "@bateikoed/monobank-mcp@0.1.1"],
+      "args": ["-y", "@bateikoed/monobank-mcp@0.1.2"],
       "env": {
         "MONOBANK_TOKEN": "${MONOBANK_TOKEN}"
       }
@@ -169,7 +169,7 @@ Then use the absolute path of `npx` as `command`, and add the directory of `node
   "mcpServers": {
     "monobank": {
       "command": "/absolute/path/to/npx",
-      "args": ["-y", "@bateikoed/monobank-mcp@0.1.1"],
+      "args": ["-y", "@bateikoed/monobank-mcp@0.1.2"],
       "env": {
         "PATH": "/absolute/path/to/node/bin:/usr/bin:/bin",
         "MONOBANK_TOKEN": "paste-your-token-here"
