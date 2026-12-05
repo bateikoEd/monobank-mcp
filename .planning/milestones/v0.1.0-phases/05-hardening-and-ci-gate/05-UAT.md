@@ -1,9 +1,9 @@
 ---
-status: testing
+status: complete
 phase: 05-hardening-and-ci-gate
 source: 05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md, 05-05-SUMMARY.md
 started: 2026-12-03T11:57:08Z
-updated: 2026-12-03T11:57:08Z
+updated: 2026-12-05T00:00:00Z
 ---
 
 ## Current Test
@@ -14,7 +14,7 @@ name: Cold Start Smoke Test
 expected: |
   Delete dist/, then run: npm run build && env -u MONOBANK_TOKEN npm run smoke
   The build succeeds and the smoke script ends with "smoke: passed (27 checks)": handshake ok, exactly four tools (get_client_info, get_currency_rates, get_net_worth, get_statement), each with readOnlyHint, and a MONOBANK_TOKEN configuration error for the three token tools.
-awaiting: user response
+awaiting: none (all tests resolved)
 
 ## Tests
 
@@ -41,6 +41,7 @@ result: pass (scratch branch with failing test: both legs and ci failure; branch
 ### 6. Branch protection requires ci on master
 expected: In GitHub Settings, Branches, a rule for master requires the status check "ci", and a PR with a red "ci" cannot be merged.
 result: skipped: private repo on free plan, GitHub refuses branch protection (HTTP 403); enable when the repo is public (Phase 6)
+resolution: closed in Phase 6 (2026-12-05): repo public, branch protection on master requires ci; see 06-VERIFICATION.md
 
 ## Summary
 
