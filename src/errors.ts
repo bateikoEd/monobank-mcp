@@ -23,16 +23,6 @@ export class EnvValidationError extends Error {
   }
 }
 
-export class NotImplementedError extends Error {
-  readonly tool: string;
-
-  constructor(tool: string) {
-    super(`${tool} is not implemented yet.`);
-    this.name = 'NotImplementedError';
-    this.tool = tool;
-  }
-}
-
 export type UpstreamKind = 'server' | 'status' | 'network';
 
 // D-10: constant message on purpose. `kind` and `status` are values our own code read from the
@@ -289,9 +279,6 @@ export function toToolError(err: unknown): string {
   if (err instanceof StatementInputError) return statementInputText(err);
   if (err instanceof StatementRejectedError) return STATEMENT_REJECTED_TEXT;
   if (err instanceof ConfigError) return CONFIG_ERROR_TEXT;
-  if (err instanceof NotImplementedError) {
-    return `${err.tool} is not implemented yet in this build. Nothing was requested from Monobank.`;
-  }
   if (err instanceof MalformedResponseError) return MALFORMED_RESPONSE_TEXT;
   if (err instanceof AuthError) return AUTH_ERROR_TEXT;
   if (err instanceof RateLimitedError && err.origin === 'local') {
