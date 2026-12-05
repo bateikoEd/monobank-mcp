@@ -167,8 +167,9 @@ export const STATEMENT_REJECTED_TEXT =
 
 export const CONFIG_ERROR_TEXT =
   'MONOBANK_TOKEN is not set, so this tool cannot reach Monobank. Ask the user to set it. ' +
-  'Claude Desktop: add "env": {"MONOBANK_TOKEN": "<your token>"} to this server\'s entry in claude_desktop_config.json, then fully restart Claude Desktop. ' +
-  'Claude Code: run `claude mcp add monobank -e MONOBANK_TOKEN=<your token> -- <command that starts this server>`. ' +
+  'Claude Desktop: add a "env" entry named MONOBANK_TOKEN to this server\'s entry in claude_desktop_config.json, then fully restart Claude Desktop. ' +
+  "Claude Code: export MONOBANK_TOKEN in the shell first, then run `claude mcp add monobank -e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}' -- npx -y @bateikoed/monobank-mcp` " +
+  'with the single quotes so the token is read from the shell and never typed into the command. ' +
   'A personal token comes from the Monobank API site (https://api.monobank.ua/). ' +
   'Never ask the user to paste the token into the chat.';
 

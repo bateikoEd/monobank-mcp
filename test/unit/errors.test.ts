@@ -32,11 +32,16 @@ describe('static error text contract (D-06, D-07)', () => {
       'claude_desktop_config.json',
       '"env"',
       'claude mcp add',
-      '-e MONOBANK_TOKEN=',
+      "-e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}'",
       'Never ask the user to paste the token into the chat',
     ]) {
       expect(CONFIG_ERROR_TEXT).toContain(fragment);
     }
+  });
+
+  it('CONFIG_ERROR_TEXT never suggests typing a literal token', () => {
+    expect(CONFIG_ERROR_TEXT).not.toMatch(/<your token>/i);
+    expect(CONFIG_ERROR_TEXT).not.toMatch(/MONOBANK_TOKEN=[^'$\s]/);
   });
 
   it('maps ConfigError to CONFIG_ERROR_TEXT', () => {
