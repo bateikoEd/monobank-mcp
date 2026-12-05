@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v0.1.0
 current_phase: 6
 current_phase_name: Open-Source Release
-current_plan: 7
-status: executing
-stopped_at: Completed 06-06-PLAN.md
-last_updated: "2026-12-03T18:23:25.217Z"
+current_plan: 9
+status: verifying
+stopped_at: Completed 06-09-PLAN.md
+last_updated: "2026-12-05T16:26:25.793Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 6 execution started
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 37
-  completed_plans: 34
+  completed_plans: 37
 ---
 
 # Project State
@@ -28,12 +28,12 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 6 (Open-Source Release) — EXECUTING
-Current Plan: 7
+Current Plan: 9
 Total Plans in Phase: 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-03 — Phase 6 execution started
 
-Progress: [████████░░] 83%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -75,6 +75,9 @@ Progress: [████████░░] 83%
 | Phase 06 P04 | 15min | 3 tasks | 7 files |
 | Phase 06 P05 | 12 min | 2 tasks | 4 files |
 | Phase 06 P06 | 12 min | 3 tasks | 5 files |
+| Phase 06 P07 | 2 sittings | 3 tasks | 3 files |
+| Phase 06 P08 | 1 sitting | 3 tasks | 3 files |
+| Phase 06 P09 | 1 sitting | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -106,6 +109,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-05: Every pinned @bateikoed/monobank-mcp@x.y.z in README.md and README.uk.md sits inside a release-please marker block (four blocks each); README.md is REQUIRED in the tarball policy
 - [Phase 06]: 06-06: release PRs use the default GITHUB_TOKEN and are merged by the repository admin (release-PR CI option admin-merge); verify job still gates publishing
 - [Phase 06]: 06-06: tarball built and verified in read-only verify job, published from artifact by publish-npm (no checkout, OIDC only); publish-image waits for publish-npm
+- [Phase 06]: 06-07: history published as is (accept); 4 gitleaks findings reviewed as false positives; v0.1.0 baseline release merged to master via PR #1, nothing published, repo still private
+- [Phase 06]: 06-08: 0.1.1 and 0.1.2 burned by failed first-release attempts; first automated publish is 0.1.3 with provenance
+- [Phase 06]: 06-09: release.yml kept as D-10 wrote it (no registry-url fallback); branch protection requires ci with enforce_admins false (admin-merge)
 
 ### Pending Todos
 
@@ -135,6 +141,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T18:23:24.849Z
-Stopped at: Completed 06-06-PLAN.md
+Last session: 2026-12-05T16:26:25.416Z
+Stopped at: Completed 06-09-PLAN.md
 Resume file: None

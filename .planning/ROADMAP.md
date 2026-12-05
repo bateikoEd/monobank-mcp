@@ -167,7 +167,7 @@ Plans:
   4. Maintainer can merge conventional commits and get a release-please release PR, and merging it publishes to npm through OIDC trusted publishing with no long-lived npm token
   5. User can find the server in the official MCP Registry through its `server.json` and `mcpName`
   6. User can run the server from the container image `ghcr.io/bateikoed/monobank-mcp` with `docker run -i --rm`; it runs the stdio server as a non-root user, and the token reaches it only at run time through `-e MONOBANK_TOKEN`, never in an image layer
-**Plans**: 6/9 plans executed
+**Plans**: 9/9 plans executed
 
 Plans:
 **Wave 1**
@@ -185,13 +185,13 @@ Plans:
 - [x] 06-06-PLAN.md — Release-PR CI decision; release-please config and manifest with a bump simulation; SHA-pinned release.yml with read-only verify, OIDC-only publish-npm and multi-arch GHCR publish-image, locked by a guard test
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 06-07-PLAN.md — Runbook 1: history decision plus dispositions for the D-14 review and uncommitted paths, clean-tree pre-flight gate and gitleaks scan, user-run token search, v0.1.0 baseline release on the gated tree and merge-commit merge to master (still private)
+- [x] 06-07-PLAN.md — Runbook 1: history decision plus dispositions for the D-14 review and uncommitted paths, clean-tree pre-flight gate and gitleaks scan, user-run token search, v0.1.0 baseline release on the gated tree and merge-commit merge to master (still private)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 06-08-PLAN.md — Runbook 2: repository public with private vulnerability reporting, manual 0.1.0 npm publish proven by a registry smoke and a Claude Code handshake, first automated release 0.1.1 (release PR file set checked before merge) through the trusted publisher with provenance and the first GHCR image
+- [x] 06-08-PLAN.md — Runbook 2: repository public with private vulnerability reporting, manual 0.1.0 npm publish proven by a registry smoke and a Claude Code handshake, first automated release 0.1.1 (release PR file set checked before merge) through the trusted publisher with provenance and the first GHCR image
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 06-09-PLAN.md — Runbook 3: OIDC outcome decision, GHCR public and published-image checks, server.json sync and MCP Registry listing, branch protection requiring ci (closes the Phase 5 override)
+- [x] 06-09-PLAN.md — Runbook 3: OIDC outcome decision, GHCR public and published-image checks, server.json sync and MCP Registry listing, branch protection requiring ci (closes the Phase 5 override)
 
 ## Progress
 
@@ -205,4 +205,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 8/8 | Complete    | 2026-12-03 |
 | 5. Hardening and CI Gate | 5/5 | Complete    | 2026-12-03 |
-| 6. Open-Source Release | 6/9 | In Progress | - |
+| 6. Open-Source Release | 9/9 | In Progress | - |
