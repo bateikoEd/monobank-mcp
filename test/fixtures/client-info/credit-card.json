@@ -1,0 +1,28 @@
+{
+  "accounts": [
+    {
+      "id": "acc-card-drawn",
+      "type": "white",
+      "currencyCode": 980,
+      "cashbackType": "UAH",
+      "balance": 0,
+      "creditLimit": 1000000
+    },
+    {
+      "id": "acc-card-partial",
+      "type": "platinum",
+      "currencyCode": 980,
+      "cashbackType": "None",
+      "balance": 1500000,
+      "creditLimit": 1000000
+    },
+    {
+      "id": "acc-usd-card",
+      "type": "iron",
+      "currencyCode": 840,
+      "balance": 20000,
+      "creditLimit": 50000
+    }
+  ],
+  "jars": []
+}

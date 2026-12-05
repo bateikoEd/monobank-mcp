@@ -1,0 +1,44 @@
+[
+  {
+    "id": "fx-0001",
+    "time": 1794327761,
+    "description": "Market in Kyiv",
+    "mcc": 5411,
+    "originalMcc": 5411,
+    "hold": false,
+    "amount": -1050,
+    "operationAmount": -45000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 250000
+  },
+  {
+    "id": "fx-0002",
+    "time": 1794253205,
+    "description": "Streaming service",
+    "mcc": 5815,
+    "originalMcc": 5815,
+    "hold": false,
+    "amount": -500,
+    "operationAmount": -500,
+    "currencyCode": 840,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 251050
+  },
+  {
+    "id": "fx-0003",
+    "time": 1794124800,
+    "description": "Top up",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "hold": false,
+    "amount": 2000,
+    "operationAmount": 2000,
+    "currencyCode": 840,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 251550
+  }
+]

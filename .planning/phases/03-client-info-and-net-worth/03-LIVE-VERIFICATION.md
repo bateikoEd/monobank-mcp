@@ -1,0 +1,38 @@
+# Phase 3: Live verification checklist (optional)
+
+**Status:** optional, pending. Nothing in this phase blocks on it (D-29).
+
+These checks need your own Monobank token, so no agent or automated test runs them. The code was built
+from the official OpenAPI (v250818), community reports and local fakes; the rows below record the
+assumptions that only the live API can confirm. Fill in the blank result and date columns when you
+get a chance, or skip them.
+
+## Safety
+
+- Use your own Claude client with your own token. Make one `get_client_info` call; never loop it.
+- Never paste the token or any account data (balances, ids, names, IBANs) into a chat, a file or this
+  document. Record only the yes or no answers and the status lines asked for.
+- Do not try to provoke a 429 or an IP block. Rows L5 and L6 describe what to note if one happens
+  on its own.
+- Respect the documented limit: at most one client-info request per 60 seconds.
+
+## Checklist
+
+| ID  | Question                                                                                                                                                                                                                                                                                                                                                                       | How to check                                                                                                                                                                                                                                                                                     | Result | Date |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ---- |
+| L1  | Credit-card own funds: does the Monobank app show this card's own money as the tool's `ownFunds`, or as its `balance`? (assumption A1, F-1)                                                                                                                                                                                                                                    | If you have a credit card, compare the app's "own funds" figure with `ownFunds` and `balance` in the `get_client_info` text. Answer: matches `ownFunds`, matches `balance`, or neither.                                                                                                          |        |      |
+| L2  | `creditLimit` unit: is the shown limit plausible in hryvnias, not kopiykas? (A2)                                                                                                                                                                                                                                                                                               | Compare the `creditLimit` line with the limit shown in the app. Answer yes or no.                                                                                                                                                                                                                |        |      |
+| L3  | Which `type` and `cashbackType` values appear? (enum names only)                                                                                                                                                                                                                                                                                                               | Read the `type` and `cashback` words on each account line. Record only the words (for example black, white, fop, None, UAH, Miles), never ids or amounts.                                                                                                                                       |        |      |
+| L4  | When you have no jars, is `jars` absent or an empty list? Did any "could not be read and were skipped" note appear? (A6)                                                                                                                                                                                                                                                       | Look at the `JARS` line and for a skipped-entries note in the tool text. Answer: absent or empty, and note seen yes or no.                                                                                                                                                                       |        |      |
+| L5  | Bad-token answer: what status and `errorDescription` does Monobank send for a wrong token, and does this server then say "token rejected" or "IP block"? (A3, A5)                                                                                                                                                                                                              | Run once: `curl -i -H 'X-Token: invalid-token-for-check' https://api.monobank.ua/personal/client-info`. Record only the status line and the `errorDescription` text. Then set a deliberately wrong `MONOBANK_TOKEN`, call `get_client_info` once, and note whether the text says rejected token. |        |      |
+| L6  | A 429 body and `Retry-After`, only if one happens naturally (A4)                                                                                                                                                                                                                                                                                                               | If a 429 happens on its own, note whether the response had a `Retry-After` header and whether the body was JSON or HTML. Do not provoke one.                                                                                                                                                     |        |      |
+| L7  | Is the 60 s window shared with statements, or with other apps using the same token? (A8, a Phase 4 input)                                                                                                                                                                                                                                                                      | Only observe: if another app using your token was active and a 429 came back although this server sent one request, note it. Otherwise leave blank for Phase 4 to settle.                                                                                                                        |        |      |
+
+## Notes
+
+- A wrong token is treated as "token rejected" when Monobank answers HTTP 401, or HTTP 403 with a
+  JSON object body; any other HTTP 403 (HTML, plain text, empty body) is treated as an IP block and
+  pauses all Monobank calls for 24 hours (in memory only; restarting the server clears it). Row L5
+  confirms whether the real bad-token answer matches that rule.
+- The statement and client-info limits are the official text; the scope of the window is the open
+  question behind L7 (see the comment in `src/limits.ts`).

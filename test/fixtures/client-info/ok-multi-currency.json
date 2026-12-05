@@ -1,0 +1,89 @@
+{
+  "clientId": "SENTINEL-CLIENTID-3f9a",
+  "name": "SENTINEL-NAME-Ivanenko",
+  "webHookUrl": "https://sentinel-webhook.example/SENTINEL-HOOK",
+  "permissions": "SENTINEL-PERMS-psfj",
+  "accounts": [
+    {
+      "id": "acc-uah-black-0001",
+      "sendId": "SENTINEL-SENDID-A1",
+      "balance": 1234567,
+      "creditLimit": 0,
+      "type": "black",
+      "currencyCode": 980,
+      "cashbackType": "UAH",
+      "maskedPan": ["SENTINEL-PAN-537541******0001"],
+      "iban": "SENTINEL-IBAN-UA213223130000026007233566001"
+    },
+    {
+      "id": "acc-uah-white-0002",
+      "sendId": "SENTINEL-SENDID-A2",
+      "balance": 4250050,
+      "creditLimit": 5000000,
+      "type": "white",
+      "currencyCode": 980,
+      "cashbackType": "None",
+      "maskedPan": ["SENTINEL-PAN-444111******0002"],
+      "iban": "SENTINEL-IBAN-UA213223130000026007233566002"
+    },
+    {
+      "id": "acc-usd-black-0003",
+      "sendId": "SENTINEL-SENDID-A3",
+      "balance": 123456,
+      "creditLimit": 0,
+      "type": "black",
+      "currencyCode": 840,
+      "cashbackType": "None",
+      "maskedPan": ["SENTINEL-PAN-537541******0003"],
+      "iban": "SENTINEL-IBAN-UA213223130000026007233566003"
+    },
+    {
+      "id": "acc-eur-fop-0004",
+      "sendId": "SENTINEL-SENDID-A4",
+      "balance": 50000,
+      "creditLimit": 0,
+      "type": "fop",
+      "currencyCode": 978,
+      "cashbackType": "Miles",
+      "maskedPan": [],
+      "iban": "SENTINEL-IBAN-UA213223130000026007233566004"
+    }
+  ],
+  "jars": [
+    {
+      "id": "jar-uah-0001",
+      "sendId": "SENTINEL-SENDID-J1",
+      "title": "На тепловізор",
+      "description": "Monthly saving",
+      "currencyCode": 980,
+      "balance": 1000000,
+      "goal": 5000000
+    },
+    {
+      "id": "jar-usd-0002",
+      "sendId": "SENTINEL-SENDID-J2",
+      "title": "Travel",
+      "description": "",
+      "currencyCode": 840,
+      "balance": 50,
+      "goal": 0
+    }
+  ],
+  "managedClients": [
+    {
+      "clientId": "SENTINEL-MC-CLIENTID",
+      "tin": 9876543210,
+      "name": "SENTINEL-MC-NAME",
+      "accounts": [
+        {
+          "id": "SENTINEL-MC-ACC",
+          "balance": 314159265,
+          "creditLimit": 0,
+          "type": "fop",
+          "currencyCode": 980,
+          "iban": "SENTINEL-MC-IBAN"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "cc-0001",
+    "time": 1794327761,
+    "description": "Electronics store",
+    "mcc": 5732,
+    "originalMcc": 5732,
+    "hold": false,
+    "amount": -120000,
+    "operationAmount": -120000,
+    "currencyCode": 980,
+    "commissionRate": 1500,
+    "cashbackAmount": 0,
+    "balance": -50000
+  },
+  {
+    "id": "cc-0002",
+    "time": 1794253205,
+    "description": "Repayment",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "hold": false,
+    "amount": 200000,
+    "operationAmount": 200000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 70000
+  },
+  {
+    "id": "cc-0003",
+    "time": 1794124800,
+    "description": "Pharmacy",
+    "mcc": 5912,
+    "originalMcc": 5912,
+    "hold": false,
+    "amount": -30000,
+    "operationAmount": -30000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": -130000
+  }
+]

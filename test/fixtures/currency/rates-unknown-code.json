@@ -1,0 +1,10 @@
+[
+  {
+    "currencyCodeA": 840,
+    "currencyCodeB": 980,
+    "date": 1796162473,
+    "rateBuy": 45.04,
+    "rateSell": 45.4401
+  },
+  { "currencyCodeA": 9999, "currencyCodeB": 980, "date": 1796225700, "rateCross": 1.5 }
+]

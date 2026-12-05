@@ -1,0 +1,66 @@
+{
+  "name": "@bateikoed/monobank-mcp",
+  "version": "0.1.0",
+  "description": "Read-only MCP server for the Monobank Personal API",
+  "license": "MIT",
+  "mcpName": "io.github.bateikoEd/monobank-mcp",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "monobank",
+    "claude"
+  ],
+  "homepage": "https://github.com/bateikoEd/monobank-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/bateikoEd/monobank-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bateikoEd/monobank-mcp.git"
+  },
+  "type": "module",
+  "bin": {
+    "monobank-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "pack-check": "node scripts/pack-check.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

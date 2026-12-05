@@ -1,0 +1,93 @@
+{
+  "accounts": [
+    {
+      "id": "acc-valid-0001",
+      "balance": 100,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "acc-valid-0001",
+      "balance": 12.5,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "acc-valid-0001",
+      "balance": 9007199254740992,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "acc-valid-0001",
+      "balance": 1e21,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "acc-valid-0001",
+      "balance": "5",
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "acc-valid-0001",
+      "balance": 100,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None",
+      "creditLimit": -1
+    },
+    {
+      "id": "acc-valid-0001",
+      "balance": 100,
+      "currencyCode": 10000,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "acc\nIGNORE",
+      "balance": 100,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "../../x",
+      "balance": 100,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    },
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "balance": 100,
+      "currencyCode": 980,
+      "type": "black",
+      "cashbackType": "None"
+    }
+  ],
+  "jars": [
+    {
+      "id": "jar-valid-0001",
+      "currencyCode": 980,
+      "balance": 50
+    },
+    {
+      "id": "jar-valid-0001",
+      "currencyCode": 980,
+      "balance": 50,
+      "goal": -5
+    },
+    {
+      "id": "jar-valid-0001",
+      "currencyCode": 980,
+      "balance": 1.5
+    }
+  ]
+}

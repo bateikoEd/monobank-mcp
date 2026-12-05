@@ -1,0 +1,30 @@
+[
+  {
+    "id": "jpy-0001",
+    "time": 1794253205,
+    "description": "Ramen shop",
+    "mcc": 5812,
+    "originalMcc": 5812,
+    "hold": false,
+    "amount": -1200,
+    "operationAmount": -1200,
+    "currencyCode": 392,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 43800
+  },
+  {
+    "id": "jpy-0002",
+    "time": 1794124800,
+    "description": "Cash top up",
+    "mcc": 5812,
+    "originalMcc": 5812,
+    "hold": false,
+    "amount": 5000,
+    "operationAmount": 5000,
+    "currencyCode": 392,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 45000
+  }
+]

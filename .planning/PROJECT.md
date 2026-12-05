@@ -1,0 +1,83 @@
+# monobank-mcp
+
+## What This Is
+
+An open-source Model Context Protocol (MCP) server, written in TypeScript, that connects Claude (Claude Desktop, Claude Code) to the Monobank Personal API. It runs locally over stdio and lets a user ask Claude about their own Monobank accounts, statements, jars and currency rates. It is read-only.
+
+## Core Value
+
+Claude can securely and reliably read a user's Monobank data through well-designed MCP tools, with the personal token never leaving the user's machine.
+
+## Requirements
+
+### Validated
+
+(None yet — ship to validate)
+
+### Active
+
+- [ ] MCP server over stdio built on the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server` ^2.4.0 with `serveStdio`, confirmed in the Phase 1 spike)
+- [ ] Tool: get client info (accounts, jars) from `/personal/client-info`
+- [ ] Tool: get account statement for a date range from `/personal/statement/{account}/{from}/{to}`
+- [ ] Tool: get currency rates from `/bank/currency`
+- [ ] Jars exposed through client-info, with a dedicated tool if it's useful
+- [ ] Token supplied via `MONOBANK_TOKEN` environment variable and never logged
+- [ ] Rate-limit handling (statement is limited to 1 request per 60s) with clear errors and caching
+- [ ] Money normalized: kopiyky to major units, ISO 4217 currency codes to names, MCC codes
+- [ ] Zod input schemas, tool annotations (readOnlyHint) and LLM-friendly descriptions
+- [ ] Open-source packaging: npm package runnable via npx, README, LICENSE, CI, semver releases
+- [ ] Tests (unit with mocked API) and an MCP Inspector smoke test
+
+### Out of Scope
+
+- Payments, transfers and the Acquiring/Corporate API — the server stays read-only to keep it safe
+- Remote HTTP transport and OAuth — local stdio only for v1
+- Persisting transaction data to disk or a database — avoids storing financial data
+- Webhook receiver — it needs a public endpoint and doesn't fit local stdio
+
+## Context
+
+- Monobank Personal API: https://api.monobank.ua/docs/ — token auth via the `X-Token` header
+- Statement endpoint is limited to 1 request per 60 seconds and 31 days + 1 hour per range
+- MCP clients: Claude Desktop and Claude Code (stdio)
+- The repo is greenfield with only a `.gitignore`
+
+## Constraints
+
+- **Tech stack**: TypeScript on Node.js with the official MCP SDK and zod — the standard path with the best client compatibility
+- **Security**: Token only from the environment, never written to logs or tool output — it grants access to financial data
+- **API limits**: Respect Monobank rate limits — the API returns 429 and may block abusive clients
+- **Distribution**: Publishable as an npm package with a `bin` entry usable via `npx`
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Personal API only, read-only | Safest scope, with no risk of moving money | — Pending |
+| TypeScript + official SDK | Best-supported MCP path, npx distribution | — Pending |
+| stdio transport | Token stays local, works with Claude Desktop and Claude Code | — Pending |
+| Open-source publish | User goal; shapes packaging, CI and docs | — Pending |
+| Start without token; token tools return actionable error | Avoids Claude Desktop's opaque "Server disconnected"; rates still work | ✓ Good: implemented in Phase 1; Claude Desktop connects without a token (no Server disconnected) and relays the actionable config error (SPIKE.md) |
+| Publish as `@bateikoed/monobank-mcp` (bin `monobank-mcp`) | Unscoped `monobank-mcp` is taken on npm | ✓ Set: package.json carries the name and the `monobank-mcp` bin; it stays `private` until Phase 6 publishes |
+| SDK: try v2 (`@modelcontextprotocol/server`), fall back to v1 | Decided by Phase 1 handshake spike with real clients | ✓ Good: v2 confirmed (`@modelcontextprotocol/server` ^2.4.0, `serveStdio`); Claude Code 2.1.326 and Claude Desktop 7.37095.0 both connect and list the tool, Inspector 2.17.0 passes; 1.x fallback not needed. See `phases/01-walking-skeleton-and-handshake/SPIKE.md` |
+| Currency exponents come from the vendored ISO 4217 table, not Intl.NumberFormat | Intl disagrees with ISO for 16 currencies (research Pitfall 4); CLAUDE.md's Intl row is superseded | ✓ Set: src/data/currencies.ts holds the ISO exponents and describeCurrency returns them (Phase 2, plan 02-01) |
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+*Last updated: 2026-12-02 after Phase 1 spike*
