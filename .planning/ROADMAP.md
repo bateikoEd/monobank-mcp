@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Client Info and Net Worth** - Claude can read normalized accounts and jars and report total net worth in UAH, under a fail-fast rate limiter (completed 2026-12-02)
 - [x] **Phase 4: Statements** - Claude can read a validated date range of transactions, with pending flags, truncation, a continuation cursor and sanitized text (completed 2026-12-03)
 - [x] **Phase 5: Hardening and CI Gate** - The full tool surface is proven against failure fixtures and the Inspector smoke test, and CI gates every push (completed 2026-12-03)
-- [ ] **Phase 6: Open-Source Release** - The package is published to npm, documented, auto-released and listed in the MCP Registry
+- [x] **Phase 6: Open-Source Release** - The package is published to npm, documented, auto-released and listed in the MCP Registry (completed 2026-12-05)
 
 ## Phase Details
 
@@ -167,7 +167,7 @@ Plans:
   4. Maintainer can merge conventional commits and get a release-please release PR, and merging it publishes to npm through OIDC trusted publishing with no long-lived npm token
   5. User can find the server in the official MCP Registry through its `server.json` and `mcpName`
   6. User can run the server from the container image `ghcr.io/bateikoed/monobank-mcp` with `docker run -i --rm`; it runs the stdio server as a non-root user, and the token reaches it only at run time through `-e MONOBANK_TOKEN`, never in an image layer
-**Plans**: 9/9 plans executed
+**Plans**: 9/9 plans complete
 
 Plans:
 **Wave 1**
@@ -205,4 +205,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Client Info and Net Worth | 5/5 | Complete    | 2026-12-02 |
 | 4. Statements | 8/8 | Complete    | 2026-12-03 |
 | 5. Hardening and CI Gate | 5/5 | Complete    | 2026-12-03 |
-| 6. Open-Source Release | 9/9 | In Progress | - |
+| 6. Open-Source Release | 9/9 | Complete    | 2026-12-05 |
