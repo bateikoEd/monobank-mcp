@@ -145,8 +145,8 @@ describe('package metadata', () => {
       expect(changelog.split('\n')[0]).toBe('# Changelog');
     });
 
-    it('is seeded with exactly one version section, 0.1.0, for release-please to prepend to', () => {
-      expect(versionHeadings).toEqual(['## 0.1.0']);
+    it('keeps the 0.1.0 seed as the oldest version section, which release-please prepends to', () => {
+      expect(versionHeadings.at(-1)).toBe('## 0.1.0');
     });
   });
 
