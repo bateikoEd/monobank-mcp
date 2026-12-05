@@ -21,4 +21,6 @@
 - The repository is public, 0.1.0 was published by hand and proven from the registry, and after two failed attempts that burned 0.1.1 and 0.1.2 and two fix PRs, release run 47501674886 published @bateikoed/monobank-mcp@0.1.3 through npm trusted publishing with SLSA provenance and pushed the first GHCR image, with no npm token stored anywhere.
 - The OIDC publish needed no registry-url fallback, the GHCR image is public and multi-arch and passes container-check and the 27-check smoke, `io.github.bateikoEd/monobank-mcp@0.1.3` is listed in the official MCP Registry with npm and OCI packages, and master now requires `ci`, closing the Phase 5 branch-protection override.
 
+**Closeout:** override_closeout. Phase verification reports read as stale (source files such as `src/errors.ts` changed after the verifiers ran); the milestone audit (status `tech_debt`, 33/33 requirements, 17/17 integration) was run on the shipped code. Deferred: real-token spikes L1-L7 and S1-S8 (user, Docker Desktop test). Existing git tag `v0.1.0` (release-please baseline, commit 35fca83) was kept; no new tag was created.
+
 ---
