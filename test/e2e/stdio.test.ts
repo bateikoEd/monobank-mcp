@@ -200,10 +200,11 @@ describe('no token', () => {
       'claude_desktop_config.json',
       '\\"env\\"',
       'claude mcp add',
-      '-e MONOBANK_TOKEN=',
+      "-e 'MONOBANK_TOKEN=${MONOBANK_TOKEN}'",
     ]) {
       expect(text).toContain(fragment);
     }
+    expect(text).not.toContain('<your token>');
     await vi.waitFor(() => {
       expect(stderrText()).toContain('[monobank-mcp] warn:');
       expect(stderrText()).toContain('MONOBANK_TOKEN is not set');
