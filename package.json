@@ -44,6 +44,8 @@
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "pack-check": "node scripts/pack-check.mjs",
+    "sync-server-json": "node scripts/sync-server-json.mjs",
+    "sync-server-json:check": "node scripts/sync-server-json.mjs --check",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

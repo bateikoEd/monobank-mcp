@@ -21,6 +21,7 @@ const STEP_ORDER = [
   'run: npx --yes publint@^0.3.25',
   'run: npm run smoke',
   'run: npm run pack-check',
+  'run: npm run sync-server-json:check',
 ];
 
 // WR-04: an expression is allowed only where its key makes it safe. Nothing is ever allowed in run
@@ -190,5 +191,17 @@ describe('ci workflow', () => {
   it('wires the script entries the workflow calls', () => {
     expect(pkg.scripts.smoke).toBe('node scripts/smoke.mjs');
     expect(pkg.scripts['pack-check']).toBe('node scripts/pack-check.mjs');
+    expect(pkg.scripts['sync-server-json']).toBe('node scripts/sync-server-json.mjs');
+    expect(pkg.scripts['sync-server-json:check']).toBe('node scripts/sync-server-json.mjs --check');
+  });
+
+  it('checks the registry manifest on pull requests only, never on a push to master (WR-07)', () => {
+    // After a release merge master legitimately lags until the sync commit; a push check would be
+    // red on every release, while a pull request check makes the next change sync it first.
+    const step = (scan.jobs.test?.lines ?? []).join('\n');
+    expect(step).toContain(
+      "      - name: Registry manifest in sync\n        if: github.event_name == 'pull_request'\n        run: npm run sync-server-json:check",
+    );
+    expect(occurrences(workflow, 'npm run sync-server-json:check')).toBe(1);
   });
 });

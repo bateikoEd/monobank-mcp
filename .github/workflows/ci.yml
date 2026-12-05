@@ -49,6 +49,11 @@ jobs:
         run: npm run smoke
       - name: Packed tarball check
         run: npm run pack-check
+      # release-please cannot bump the image tag inside server.json, so the manifest lags after every
+      # release until scripts/sync-server-json.mjs runs. Pull requests fail loudly until it has.
+      - name: Registry manifest in sync
+        if: github.event_name == 'pull_request'
+        run: npm run sync-server-json:check
 
   container:
     name: container
