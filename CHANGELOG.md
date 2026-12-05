@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.2...v0.1.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* publish the tarball by an explicit relative path ([59710ae](https://github.com/bateikoEd/monobank-mcp/commit/59710ae72ff20b8606aa8025753909a25796394d35f48ad01738bd4426dd40dc))
+* publish the tarball by an explicit relative path ([1e6445e](https://github.com/bateikoEd/monobank-mcp/commit/1e6445e6bfc277ca04e34613a8b407729e451c49aec653d57b8efe57de2ccdef))
+
 ## [0.1.2](https://github.com/bateikoEd/monobank-mcp/compare/v0.1.1...v0.1.2) (2026-12-05)
 
 
