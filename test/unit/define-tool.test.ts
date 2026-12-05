@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod/v4';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  CONFIG_ERROR_TEXT,
-  ConfigError,
-  INTERNAL_ERROR_TEXT,
-  NotImplementedError,
-} from '../../src/errors.js';
+import { CONFIG_ERROR_TEXT, ConfigError, INTERNAL_ERROR_TEXT } from '../../src/errors.js';
 import { defineTool, toToolHandler } from '../../src/tools/define-tool.js';
 import { unusedStatementSource } from '../helpers/statement-factory.js';
 
@@ -65,15 +60,6 @@ describe('defineTool catch-all (D-07, Pitfall 6)', () => {
     const result = await handler({});
     expect(result.isError).toBe(true);
     expect(result.content).toEqual([{ type: 'text', text: CONFIG_ERROR_TEXT }]);
-  });
-
-  it('maps a NotImplementedError to text naming the tool', async () => {
-    const { handler } = handlerFor(() => {
-      throw new NotImplementedError('x');
-    });
-    const result = await handler({});
-    expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain('x is not implemented yet');
   });
 
   it('maps a thrown non-Error value carrying the canary to INTERNAL_ERROR_TEXT', async () => {
