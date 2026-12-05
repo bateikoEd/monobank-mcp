@@ -19,8 +19,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// D-05: the range locked in the decision log and CLAUDE.md (approved at the Task 1 gate).
-const INSPECTOR_SPEC = '@modelcontextprotocol/inspector@^2';
+// D-05, CR-01: an exact version, never a range. The smoke runs in the release job next to the
+// packed tarball, so a newly published Inspector must not be able to run there unreviewed. Bump it
+// on purpose, together with INSPECTOR_NODE_FLOOR below.
+const INSPECTOR_SPEC = '@modelcontextprotocol/inspector@2.17.0';
 const ENTRY = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 let EXPECTED_TOOLS_PATH = fileURLToPath(
   new URL('../test/matrix/expected-tools.json', import.meta.url),
@@ -36,8 +38,8 @@ const TOKEN_TOOLS = [
     args: { account: 'acc-smoke-0001', from: '2026-11-01', to: '2026-11-02' },
   },
 ];
-// engines.node of Inspector 2.17.0 (^22.23.4 || ^24.22.1 || >=26.12.1). Because ^2 lets npx resolve
-// a newer 2.x, a later release that raises its floor must be reflected here.
+// engines.node of Inspector 2.17.0 (^22.23.4 || ^24.22.1 || >=26.12.1). Keep it in step with
+// INSPECTOR_SPEC when the pinned version changes.
 const INSPECTOR_NODE_FLOOR = '^22.23.4 || ^24.22.1 || >=26.12.1';
 const NODE_FLOORS = { 22: [22, 23, 4], 24: [24, 22, 1], 26: [26, 12, 1] };
 const CALL_TIMEOUT_MS = 120_000;
