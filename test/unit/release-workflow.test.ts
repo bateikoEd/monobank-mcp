@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   appendFileSync,
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -55,6 +56,9 @@ const EXPRESSION_RULES: ExpressionRule[] = [
   { expr: /^needs\.release-please\.outputs\.tag_name$/, keys: ['TAG'], parents: ['env'] },
   // CR-01: the digest of the packed tarball travels from verify to publish-npm as an env value.
   { expr: /^steps\.pack\.outputs\.sha256$/, keys: ['tarball_sha256'], parents: ['outputs'] },
+  // WR-05: the digest of the pushed image travels from publish-image to the checks and the promotion.
+  { expr: /^steps\.push\.outputs\.digest$/, keys: ['digest'], parents: ['outputs'] },
+  { expr: /^needs\.publish-image\.outputs\.digest$/, keys: ['DIGEST'], parents: ['env'] },
   { expr: /^needs\.verify\.outputs\.tarball_sha256$/, keys: ['EXPECTED_SHA256'], parents: ['env'] },
   // A job condition on the release-please output (written without the delimiters in this file).
   { expr: /^needs\.release-please\.outputs\.release_created$/, keys: ['if'] },
@@ -93,6 +97,8 @@ const JOB_PERMISSIONS: Record<string, Record<string, string>> = {
   verify: { contents: 'read' },
   'publish-npm': { contents: 'read', 'id-token': 'write' },
   'publish-image': { contents: 'read', packages: 'write' },
+  'verify-image': { contents: 'read' },
+  'promote-image': { contents: 'read', packages: 'write' },
 };
 
 // The tarball to publish: packed once, right after the build, and every later step names this path.
@@ -127,6 +133,18 @@ const PUBLISH_NPM_STEPS = [
   'run: |',
   `run: npm publish --provenance --access public ${TARBALL_PATH}`,
 ];
+
+const VERIFY_IMAGE_STEPS = [
+  'uses: actions/checkout',
+  'uses: actions/setup-node',
+  'uses: docker/setup-qemu-action',
+  'run: |',
+  'run: node scripts/container-check.mjs "ghcr.io/bateikoed/monobank-mcp@$DIGEST" --no-build',
+  'run: node scripts/smoke.mjs -- docker run -i --rm "ghcr.io/bateikoed/monobank-mcp@$DIGEST"',
+  'run: |',
+];
+
+const PROMOTE_IMAGE_STEPS = ['uses: docker/login-action', 'run: |'];
 
 const PUBLISH_IMAGE_STEPS = [
   'uses: actions/checkout',
@@ -192,12 +210,12 @@ describe('release workflow', () => {
     expect(holders('pull-requests')).toEqual(['release-please']);
     expect(holders('issues')).toEqual(['release-please']);
     expect(holders('id-token')).toEqual(['publish-npm']);
-    expect(holders('packages')).toEqual(['publish-image']);
+    expect(holders('packages')).toEqual(['publish-image', 'promote-image']);
     expect(occurrences(workflow, 'id-token: write')).toBe(1);
-    expect(occurrences(workflow, 'packages: write')).toBe(1);
+    expect(occurrences(workflow, 'packages: write')).toBe(2);
   });
 
-  it('has exactly the release-please, verify, publish-npm and publish-image jobs, each with a timeout', () => {
+  it('has exactly the release-please, verify, publish-npm, publish-image, verify-image and promote-image jobs, each with a timeout', () => {
     expect(Object.keys(scan.jobs)).toEqual(Object.keys(JOB_PERMISSIONS));
     for (const id of Object.keys(scan.jobs)) {
       expect(jobText(id), `job ${id}`).toMatch(/^ {4}runs-on: ubuntu-latest$/m);
@@ -213,8 +231,13 @@ describe('release workflow', () => {
     expect(jobText('publish-image')).toMatch(
       /^ {4}needs: \[release-please, verify, publish-npm\]$/m,
     );
-    expect(jobText('publish-npm')).not.toMatch(/^ {4}if:/m);
-    expect(jobText('publish-image')).not.toMatch(/^ {4}if:/m);
+    expect(jobText('verify-image')).toMatch(/^ {4}needs: \[release-please, publish-image\]$/m);
+    expect(jobText('promote-image')).toMatch(
+      /^ {4}needs: \[release-please, publish-image, verify-image\]$/m,
+    );
+    for (const id of ['publish-npm', 'publish-image', 'verify-image', 'promote-image']) {
+      expect(jobText(id), id).not.toMatch(/^ {4}if:/m);
+    }
   });
 
   it('verify reruns the full gate in order, packs straight after the build and uploads that file', () => {
@@ -306,7 +329,7 @@ describe('release workflow', () => {
     expect(occurrences(workflow, 'npm publish --dry-run')).toBe(1);
   });
 
-  it('publish-image pushes the lowercase image for both platforms through the built-in token', () => {
+  it('publish-image pushes the version tag only, for both platforms, through the built-in token', () => {
     expect(stepsOf('publish-image')).toEqual(PUBLISH_IMAGE_STEPS);
     const text = jobText('publish-image');
     for (const needle of [
@@ -317,25 +340,62 @@ describe('release workflow', () => {
       'push: true',
       'provenance: false',
       'sbom: false',
+      'id: push',
+      'digest: ${{ steps.push.outputs.digest }}',
       'org.opencontainers.image.version=',
-      'echo "ghcr.io/bateikoed/monobank-mcp:$VERSION"',
-      'echo "ghcr.io/bateikoed/monobank-mcp:$MINOR"',
-      'echo "ghcr.io/bateikoed/monobank-mcp:latest"',
-      'MINOR=${VERSION%.*}',
+      'echo "tags=ghcr.io/bateikoed/monobank-mcp:$VERSION"',
       '>> "$GITHUB_OUTPUT"',
     ]) {
       expect(text, needle).toContain(needle);
     }
+    // WR-05: a broken image must never move latest or the minor tag, so this job pushes neither.
+    expect(text).not.toContain(':latest');
+    expect(text).not.toContain('MINOR');
     // Every image reference is the lowercase literal, never an expression.
     const references = workflow.match(/ghcr\.io\/[^\s"]+/g) ?? [];
     expect(references.length).toBeGreaterThan(0);
     for (const reference of references) {
-      expect(reference, reference).toMatch(/^ghcr\.io\/bateikoed\/monobank-mcp:|^ghcr\.io$/);
+      expect(reference, reference).toMatch(/^ghcr\.io\/bateikoed\/monobank-mcp[:@]|^ghcr\.io$/);
     }
   });
 
-  it('calls the Inspector (npm run smoke, scripts/smoke.mjs) and publint only in verify', () => {
-    for (const id of ['release-please', 'publish-npm', 'publish-image']) {
+  it('verify-image checks the pushed digest with no write permission and no registry login', () => {
+    expect(stepsOf('verify-image')).toEqual(VERIFY_IMAGE_STEPS);
+    const text = jobText('verify-image');
+    expect(jobText('verify-image')).toMatch(
+      /^ {6}DIGEST: \$\{\{ needs\.publish-image\.outputs\.digest \}\}$/m,
+    );
+    expect(text).not.toContain('login-action');
+    expect(text).not.toContain('secrets.');
+    expect(text).not.toContain(':latest');
+    for (const step of stepsOf('verify-image').filter((line) => line.startsWith('run: node'))) {
+      expect(step).toContain('"ghcr.io/bateikoed/monobank-mcp@$DIGEST"');
+    }
+    expect(text).toContain('--no-build');
+    expect(text).toContain('linux/arm64');
+  });
+
+  it('promote-image only retags the verified digest: no checkout, no script, no build', () => {
+    expect(stepsOf('promote-image')).toEqual(PROMOTE_IMAGE_STEPS);
+    const text = jobText('promote-image');
+    for (const forbidden of ['checkout', 'npx', 'npm ', 'scripts/', 'build-push', 'setup-node']) {
+      expect(text, forbidden).not.toContain(forbidden);
+    }
+    expect(text).toContain('docker buildx imagetools create');
+    expect(text).toContain('"ghcr.io/bateikoed/monobank-mcp@$DIGEST"');
+  });
+
+  it('runs repository scripts and npx tools only in jobs that hold no write permission', () => {
+    for (const [id, job] of Object.entries(scan.jobs)) {
+      const runsCode = /\bnpx\b|scripts\/|npm run|npm ci|npm test/.test(jobText(id));
+      if (runsCode) {
+        expect(Object.values(job.permissions), `job ${id}`).not.toContain('write');
+      }
+    }
+  });
+
+  it('calls the Inspector (npm run smoke, scripts/smoke.mjs) and publint only in the verifying jobs', () => {
+    for (const id of ['release-please', 'publish-npm', 'publish-image', 'promote-image']) {
       const text = jobText(id);
       expect(text, id).not.toContain('npm run smoke');
       expect(text, id).not.toContain('scripts/smoke.mjs');
@@ -343,14 +403,16 @@ describe('release workflow', () => {
       expect(text, id).not.toContain('npm ci');
     }
     expect(occurrences(workflow, 'npm run smoke')).toBe(1);
-    expect(occurrences(workflow, 'scripts/smoke.mjs')).toBe(1);
+    expect(occurrences(workflow, 'scripts/smoke.mjs')).toBe(2);
+    expect(jobText('verify')).toContain('scripts/smoke.mjs');
+    expect(jobText('verify-image')).toContain('scripts/smoke.mjs');
   });
 
-  it('checks out with persist-credentials false, once in verify and once in publish-image', () => {
-    expect(occurrences(workflow, 'persist-credentials: false')).toBe(2);
-    expect(occurrences(workflow, 'actions/checkout@')).toBe(2);
-    expect(occurrences(workflow, 'package-manager-cache: false')).toBe(2);
-    expect(occurrences(workflow, 'actions/setup-node@')).toBe(2);
+  it('checks out with persist-credentials false, in verify, publish-image and verify-image only', () => {
+    expect(occurrences(workflow, 'persist-credentials: false')).toBe(3);
+    expect(occurrences(workflow, 'actions/checkout@')).toBe(3);
+    expect(occurrences(workflow, 'package-manager-cache: false')).toBe(3);
+    expect(occurrences(workflow, 'actions/setup-node@')).toBe(3);
   });
 
   it('runs release-please from the pinned action with the config and manifest files', () => {
@@ -373,8 +435,9 @@ describe('release workflow', () => {
     const secrets = scan.expressions.filter((use) => use.expr.includes('secrets.'));
     expect(secrets.map((use) => `${use.job}: ${use.expr}`)).toEqual([
       'publish-image: secrets.GITHUB_TOKEN',
+      'promote-image: secrets.GITHUB_TOKEN',
     ]);
-    expect(occurrences(workflow, 'secrets.')).toBe(1);
+    expect(occurrences(workflow, 'secrets.')).toBe(2);
   });
 
   it('pins every action to a full commit SHA followed by a version comment', () => {
@@ -603,6 +666,126 @@ describe('release workflow scripts, executed', () => {
         /^ {6}tag_name: \$\{\{ steps\.rp\.outputs\.tag_name \}\}$/m,
       );
       expect(jobText('release-please')).toMatch(/^ {6}sha: \$\{\{ steps\.rp\.outputs\.sha \}\}$/m);
+    });
+  });
+
+  describe('the image jobs, executed against a fake docker', () => {
+    // A docker stand-in that logs every call and answers the few commands the scripts use.
+    function fakeDocker(): { bin: string; log: string } {
+      const bin = mkdtempSync(join(work, 'docker-bin-'));
+      const log = join(bin, 'calls.log');
+      writeFileSync(log, '');
+      const file = join(bin, 'docker');
+      writeFileSync(
+        file,
+        [
+          '#!/bin/sh',
+          'echo "$*" >> "$FAKE_DOCKER_LOG"',
+          'case "$1 $2 $3" in',
+          '  "buildx imagetools inspect") printf "%s\\n" "$FAKE_PLATFORMS" ;;',
+          '  "run --rm --platform") printf "%s\\n" "$FAKE_ARCH" ;;',
+          'esac',
+          '',
+        ].join('\n'),
+      );
+      chmodSync(file, 0o755);
+      return { bin, log };
+    }
+    const DIGEST = `sha256:${'a'.repeat(64)}`;
+
+    describe('verify-image', () => {
+      const imageSteps = stepsOfJobLines(scan.jobs['verify-image']?.lines ?? []);
+      const pull = stepScript(findStep(imageSteps, 'Pull the pushed image and list its platforms'));
+      const arm = stepScript(findStep(imageSteps, 'Start the arm64 image'));
+
+      it('pulls and inspects the digest, and needs both platforms in the manifest list', () => {
+        const { bin, log } = fakeDocker();
+        const env = { DIGEST, FAKE_DOCKER_LOG: log };
+        const both = runScript(pull, {
+          cwd: work,
+          env: { ...env, FAKE_PLATFORMS: 'Platform: linux/amd64\nPlatform: linux/arm64' },
+          extraPath: [bin],
+        });
+        expect(both.status, both.stderr).toBe(0);
+        const calls = readFileSync(log, 'utf8');
+        expect(calls).toContain(`pull ghcr.io/bateikoed/monobank-mcp@${DIGEST}`);
+        expect(calls).toContain(
+          `buildx imagetools inspect ghcr.io/bateikoed/monobank-mcp@${DIGEST}`,
+        );
+        const onlyAmd = runScript(pull, {
+          cwd: work,
+          env: { ...env, FAKE_PLATFORMS: 'Platform: linux/amd64' },
+          extraPath: [bin],
+        });
+        expect(onlyAmd.status).not.toBe(0);
+        const noDigest = runScript(pull, {
+          cwd: work,
+          env: { ...env, DIGEST: '', FAKE_PLATFORMS: 'linux/amd64 linux/arm64' },
+          extraPath: [bin],
+        });
+        expect(noDigest.status).not.toBe(0);
+      });
+
+      it('passes only when the arm64 image reports an arm64 node', () => {
+        const { bin, log } = fakeDocker();
+        const env = { DIGEST, FAKE_DOCKER_LOG: log };
+        const ok = runScript(arm, {
+          cwd: work,
+          env: { ...env, FAKE_ARCH: 'arm64' },
+          extraPath: [bin],
+        });
+        expect(ok.status, ok.stderr).toBe(0);
+        expect(readFileSync(log, 'utf8')).toContain('--platform linux/arm64');
+        const wrong = runScript(arm, {
+          cwd: work,
+          env: { ...env, FAKE_ARCH: 'x64' },
+          extraPath: [bin],
+        });
+        expect(wrong.status).not.toBe(0);
+      });
+    });
+
+    describe('promote-image', () => {
+      const promote = stepScript(
+        findStep(
+          stepsOfJobLines(scan.jobs['promote-image']?.lines ?? []),
+          'Tag the verified digest as minor and latest',
+        ),
+      );
+
+      it('points the minor and latest tags at the verified digest, never at a rebuilt image', () => {
+        const { bin, log } = fakeDocker();
+        const result = runScript(promote, {
+          cwd: work,
+          env: { TAG: 'v1.2.3', DIGEST, FAKE_DOCKER_LOG: log },
+          extraPath: [bin],
+        });
+        expect(result.status, result.stderr).toBe(0);
+        const calls = readFileSync(log, 'utf8').trim().split('\n');
+        expect(calls).toHaveLength(1);
+        const call = calls[0] ?? '';
+        expect(call).toContain('buildx imagetools create');
+        expect(call).toContain('--tag ghcr.io/bateikoed/monobank-mcp:1.2');
+        expect(call).toContain('--tag ghcr.io/bateikoed/monobank-mcp:latest');
+        expect(call.endsWith(`ghcr.io/bateikoed/monobank-mcp@${DIGEST}`)).toBe(true);
+        expect(call).not.toContain('build ');
+      });
+
+      it('does nothing without a tag or a digest', () => {
+        for (const env of [
+          { TAG: '', DIGEST },
+          { TAG: 'v1.2.3', DIGEST: '' },
+        ]) {
+          const { bin, log } = fakeDocker();
+          const result = runScript(promote, {
+            cwd: work,
+            env: { ...env, FAKE_DOCKER_LOG: log },
+            extraPath: [bin],
+          });
+          expect(result.status).not.toBe(0);
+          expect(readFileSync(log, 'utf8')).toBe('');
+        }
+      });
     });
   });
 });

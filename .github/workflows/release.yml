@@ -6,7 +6,7 @@ name: release
 # Recovery (WR-01): release-please creates the tag and the GitHub Release before verify runs, so a
 # failed verify leaves a tag with nothing published, and a rerun of the whole workflow cannot repeat
 # it (release-please finds the release and verify is skipped). What does work:
-# - publish-npm or publish-image failed after verify passed: use "Re-run failed jobs"
+# - publish-npm, publish-image, verify-image or promote-image failed after verify passed: use "Re-run failed jobs"
 #   on the same run. The verified tarball artifact is kept for 7 days.
 # - verify itself failed: the version is spent. Delete the tag and the Release, fix the cause, and
 #   release again with a new version.
@@ -167,8 +167,10 @@ jobs:
       - name: Publish with provenance
         run: npm publish --provenance --access public ./release-artifact/*.tgz
 
-  # Waits for publish-npm so the image never appears for a version npm rejected. The image path is a
-  # lowercase literal because the repository name has capitals and GHCR refuses those.
+  # Waits for publish-npm so the image never appears for a version npm rejected. It pushes the
+  # version tag only; verify-image checks that exact digest and promote-image moves the minor and
+  # latest tags afterwards, so a broken image never moves latest. The image path is a lowercase
+  # literal because the repository name has capitals and GHCR refuses those.
   publish-image:
     name: publish-image
     needs: [release-please, verify, publish-npm]
@@ -177,6 +179,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - name: Check out the release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -202,20 +206,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Compute image tags
+      - name: Compute the image tag
         id: meta
         run: |
           VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
-          MINOR=${VERSION%.*}
           {
             echo "version=$VERSION"
-            echo "tags<<TAGS_EOF"
-            echo "ghcr.io/bateikoed/monobank-mcp:$VERSION"
-            echo "ghcr.io/bateikoed/monobank-mcp:$MINOR"
-            echo "ghcr.io/bateikoed/monobank-mcp:latest"
-            echo "TAGS_EOF"
+            echo "tags=ghcr.io/bateikoed/monobank-mcp:$VERSION"
           } >> "$GITHUB_OUTPUT"
       - name: Build and push
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -226,3 +226,76 @@ jobs:
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
           provenance: false
           sbom: false
+
+  # Checks the image that was actually pushed, by digest, in a job with no write permission and no
+  # registry login (the image is public). amd64 runs the container check and the Inspector smoke;
+  # arm64 must be in the manifest list and must start under QEMU.
+  verify-image:
+    name: verify-image
+    needs: [release-please, publish-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DIGEST: ${{ needs.publish-image.outputs.digest }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Pull the pushed image and list its platforms
+        run: |
+          test -n "$DIGEST" || { echo "publish-image gave no image digest" >&2; exit 1; }
+          docker pull "ghcr.io/bateikoed/monobank-mcp@$DIGEST"
+          PLATFORMS=$(docker buildx imagetools inspect "ghcr.io/bateikoed/monobank-mcp@$DIGEST")
+          echo "$PLATFORMS"
+          echo "$PLATFORMS" | grep -q 'linux/amd64'
+          echo "$PLATFORMS" | grep -q 'linux/arm64'
+      - name: Container check on the pushed image
+        run: node scripts/container-check.mjs "ghcr.io/bateikoed/monobank-mcp@$DIGEST" --no-build
+      - name: Container smoke on the pushed image
+        run: node scripts/smoke.mjs -- docker run -i --rm "ghcr.io/bateikoed/monobank-mcp@$DIGEST"
+      - name: Start the arm64 image
+        run: |
+          ARCH=$(docker run --rm --platform linux/arm64 --entrypoint node "ghcr.io/bateikoed/monobank-mcp@$DIGEST" -p process.arch)
+          test "$ARCH" = "arm64"
+
+  # Moves the minor and latest tags to the digest verify-image checked. No checkout and no script.
+  promote-image:
+    name: promote-image
+    needs: [release-please, publish-image, verify-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the verified digest as minor and latest
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          DIGEST: ${{ needs.publish-image.outputs.digest }}
+        run: |
+          test -n "$TAG" || { echo "release-please gave no tag name" >&2; exit 1; }
+          test -n "$DIGEST" || { echo "publish-image gave no image digest" >&2; exit 1; }
+          VERSION=${TAG#v}
+          MINOR=${VERSION%.*}
+          docker buildx imagetools create \
+            --tag "ghcr.io/bateikoed/monobank-mcp:$MINOR" \
+            --tag "ghcr.io/bateikoed/monobank-mcp:latest" \
+            "ghcr.io/bateikoed/monobank-mcp@$DIGEST"
